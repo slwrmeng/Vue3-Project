@@ -1,65 +1,140 @@
 # Vue3 Project
 
-使用 JavaScript 构建的 Vue 3 项目，基于 Vite 构建工具，集成了 Vue Router 和 Pinia。
+基于 **Vue 3 + Vite** 构建的轻量级前端脚手架，使用纯 JavaScript（无 TypeScript）。
+当前已收录一个 **3D Coverflow 轮播图** 组件，作为组件库的起点；后续会持续添加更多组件。
 
-## 技术栈
+![Vue](https://img.shields.io/badge/Vue-3.4-42b883)
+![Vite](https://img.shields.io/badge/Vite-5.4-646cff)
+![License](https://img.shields.io/badge/license-MIT-blue)
+![JavaScript](https://img.shields.io/badge/JavaScript-%F0%9F%87%BA%F0%9F%87%B8-F7DF1E)
 
-- **Vue 3** - 使用 Composition API（`<script setup>`）
-- **Vite 5** - 极速的现代前端构建工具
-- **Vue Router 4** - 官方路由管理器
-- **Pinia** - Vue 官方推荐的状态管理库
-- **JavaScript** - 纯 JavaScript（不包含 TypeScript）
+---
 
-## 项目结构
+## ✨ 脚手架特性
 
-```
-Vue3-Project/
-├── public/                # 公共静态资源
-├── src/
-│   ├── assets/            # 静态资源（被组件引用的图片、样式等）
-│   ├── components/        # 公共组件
-│   │   └── HelloWorld.vue
-│   ├── router/            # 路由配置
-│   │   └── index.js
-│   ├── stores/            # Pinia 状态管理
-│   │   └── counter.js
-│   ├── views/             # 路由页面组件
-│   │   ├── HomeView.vue
-│   │   └── AboutView.vue
-│   ├── App.vue            # 根组件
-│   └── main.js            # 应用入口
-├── index.html             # HTML 入口
-├── vite.config.js         # Vite 配置
-├── jsconfig.json          # JS 路径别名配置
-└── package.json
-```
+- 🚀 **Vue 3.4** + **Vite 5** 极速开发体验（HMR / ESM）
+- 🛣️ **Vue Router 4** (history 模式)
+- 🎨 **Less 4** 预处理器，开箱即用
+- 📁 **路径别名** `@/` → `src/`
+- 📦 **JavaScript** — 无 TypeScript 依赖，更轻量
+- 🧩 **组件化** — 收录在 `src/components/`，按需引入
 
-## 安装依赖
+---
+
+## 🚀 快速开始
 
 ```bash
 npm install
+npm run dev        # 启动开发服务器 http://localhost:5173
+npm run build      # 生产构建 → dist/
+npm run preview    # 本地预览构建产物
 ```
 
-> 💡 本环境默认 npm 源可能受限，建议使用国内镜像：
+> 💡 默认 npm 源（`registry.npmjs.org`）若返回 403，请使用国内镜像：
+>
 > ```bash
 > npm install --registry https://registry.npmmirror.com
 > ```
 
-## 开发命令
+---
 
-| 命令         | 说明                       |
-| ------------ | -------------------------- |
-| `npm run dev`     | 启动开发服务器（默认 5173） |
-| `npm run build`   | 生产环境构建到 `dist/`      |
-| `npm run preview` | 本地预览生产构建产物        |
+## 📂 项目结构
 
-## 路由说明
+```
+Vue3-Project/
+├── public/                          # 不经打包的静态资源
+├── src/
+│   ├── components/                  # 🧩 公共组件
+│   │   └── CoverflowCarousel.vue    # 3D Coverflow 轮播图
+│   ├── views/                       # 路由页面
+│   │   └── Home.vue                 # 演示首页
+│   ├── router/
+│   │   └── index.js                 # 路由配置
+│   ├── App.vue                      # 根组件 + 全局样式
+│   └── main.js                      # 应用入口
+├── index.html
+├── vite.config.js                   # Vite + @/ 别名
+├── jsconfig.json                    # JS 智能提示 + 别名
+└── package.json
+```
 
-| 路径       | 组件          |
-| ---------- | ------------- |
-| `/`        | `HomeView`    |
-| `/about`   | `AboutView`   |
+---
 
-## 状态管理
+## 🧩 已收录组件
 
-`useCounterStore` 暴露 `count`、`doubleCount`、`increment`、`decrement`、`reset` 等，可作为 Pinia 用法示例。
+> 组件放在 `src/components/`，按需在页面中引入即可。
+> 后续会持续添加更多组件，敬请期待。
+
+### 1️⃣ CoverflowCarousel · 3D 翻页轮播图
+
+纯 CSS `transform` 自实现的 iTunes 风格 3D Coverflow，无第三方轮播库依赖。
+
+**特性：**
+
+- 🎠 `rotateY` + `translateZ` + `scale` 组合，模拟 3D 翻页
+- 🖱️ 鼠标拖拽切换（超过 1/4 slide 宽度即触发翻页）
+- 📱 移动端触摸滑动
+- 👆 点击非当前图直接跳转到该图
+- ⏯️ 自动轮播（默认 10s），鼠标悬停暂停
+
+**Props API：**
+
+| Prop            | 类型     | 默认值          | 说明                                  |
+| --------------- | -------- | --------------- | ------------------------------------- |
+| `images`        | `Array`  | `[]` *(必填)*   | 图片列表，每项 `{ url, alt }`         |
+| `initialSlide`  | `Number` | `0`             | 初始激活第几张（从 0 开始）           |
+| `autoplayDelay` | `Number` | `10000`         | 自动轮播间隔（毫秒）                  |
+
+**使用示例：**
+
+````vue
+<!-- filepath: src/views/Home.vue -->
+<template>
+    <CoverflowCarousel :images="images" :initial-slide="1" />
+</template>
+
+<script setup>
+import CoverflowCarousel from '@/components/CoverflowCarousel.vue'
+
+const images = Array.from({ length: 9 }, (_, i) => ({
+    url: `https://picsum.photos/300/300?random=${i + 1}`,
+    alt: `Slide ${i + 1}`,
+}))
+</script>
+````
+
+**实现要点：**
+
+`````js
+const rotateY    = effective * 50            // 邻近 ±50°，远端 ±100°
+const translateX = effective * 90            // 横向拉开距离
+const translateZ = -Math.abs(effective) * 150 // 远处更靠后
+const scale      = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.25)
+`````
+
+| 关键 CSS                            | 作用                                              |
+| ----------------------------------- | ------------------------------------------------- |
+| `perspective: 1200px`               | 3D 透视深度                                       |
+| `transform-style: preserve-3d`      | 保持子元素的 3D 空间                              |
+| `cubic-bezier(0.25, 0.46, 0.45, 0.94)` | 还原 iTunes 风格缓动                          |
+| `touch-action: pan-y`               | 允许垂直滚动，禁用浏览器默认水平滑动手势          |
+| `-webkit-user-drag: none`           | 防止图片被拖拽出"鬼影"                            |
+
+通过将 `offset` wrap 到 `[-n/2, n/2]` 区间实现**视觉上的无限循环**。
+
+---
+
+## 🛠️ 技术栈
+
+| 工具        | 版本     | 用途               |
+| ----------- | -------- | ------------------ |
+| Vue         | ^3.4.21  | 前端框架           |
+| Vue Router  | ^4.3.0   | 路由               |
+| Vite        | ^5.2.0   | 构建工具           |
+| Less        | ^4.8.1   | CSS 预处理器       |
+
+---
+
+## 📄 License
+
+[MIT](./LICENSE)
