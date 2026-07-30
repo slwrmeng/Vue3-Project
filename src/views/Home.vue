@@ -1,10 +1,10 @@
 <template>
     <div class="home">
-        <section class="demo-section">
+        <section class="SimpleCarousel-section">
             <SimpleCarousel :images="bannerImages" :autoplay-delay="4000" />
         </section>
 
-        <section class="demo-section">
+        <section class="CoverflowCarousel-section">
             <CoverflowCarousel :images="picsumImages" :initial-slide="1" />
         </section>
 
@@ -52,24 +52,24 @@ const bulletItems = [
 
 <style lang="less" scoped>
 .home {
-    padding: 40px 24px;
+    padding: 54px 12px;
     display: flex;
     flex-direction: column;
-    gap: 60px;
     background-color: #000000;
     height: 100vh;
 }
 
-.demo-section {
+.SimpleCarousel-section {
     display: flex;
     flex-direction: column;
     align-items: center;
 }
 
-.demo-title {
-    margin: 0 0 20px;
-    font-size: 18px;
-    font-weight: 500;
-    color: #555;
+.CoverflowCarousel-section {
+    margin-top: 46px;
+    margin-bottom: 6px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
 }
 </style>

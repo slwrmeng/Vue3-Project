@@ -53,7 +53,7 @@ function trackStyle(row) {
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 4px;
 }
 
 .bullet-screen-row {

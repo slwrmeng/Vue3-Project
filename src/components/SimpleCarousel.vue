@@ -200,6 +200,7 @@ onBeforeUnmount(() => {
     position: relative;
     width: 100%;
     max-width: 900px;
+    height: 112px;
     margin: 0 auto;
     border-radius: 8px;
     overflow: hidden;
