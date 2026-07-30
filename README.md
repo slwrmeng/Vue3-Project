@@ -44,10 +44,13 @@ npm run preview    # 本地预览构建产物
 Vue3-Project/
 ├── public/                          # 不经打包的静态资源
 ├── src/
+│   ├── assets/
+│   │   └── carousel/                # 🖼️ 组件库用到的示例图片
 │   ├── components/                  # 🧩 公共组件
-│   │   └── CoverflowCarousel.vue    # 3D Coverflow 轮播图
-│   ├── views/                       # 路由页面
-│   │   └── Home.vue                 # 演示首页
+│   │   ├── CoverflowCarousel.vue    # 3D Coverflow 轮播图
+│   │   └── SimpleCarousel.vue       # 横向横幅轮播
+│   ├── views/
+│   │   └── Home.vue                 # 演示首页（两个组件）
 │   ├── router/
 │   │   └── index.js                 # 路由配置
 │   ├── App.vue                      # 根组件 + 全局样式
@@ -121,6 +124,60 @@ const scale      = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.25
 | `-webkit-user-drag: none`           | 防止图片被拖拽出"鬼影"                            |
 
 通过将 `offset` wrap 到 `[-n/2, n/2]` 区间实现**视觉上的无限循环**。
+
+---
+
+### 2️⃣ SimpleCarousel · 横向横幅轮播
+
+经典一屏一张的横向滑动轮播：左右箭头、底部圆点、自动播放、鼠标拖动 / 触摸滑动。
+
+**特性：**
+
+- 🖼️ **常规横向滑动** — `translateX` 单维度变换
+- ⏯️ **自动播放**（默认 5s）— 鼠标悬停暂停
+- 👈👉 **左右箭头** — hover 显示，移动端常显
+- ⚪ **圆点指示器** — 当前激活点拉长变胶囊
+- 🖱️ **鼠标拖拽切换** — 滑动 ≥ 15% 宽度触发翻页
+- 📱 **触摸滑动** — 移动端手势
+- ⌨️ **键盘左右键** — 焦点在组件上时可用
+- 🔁 **可选循环** — `loop: false` 则到尽头停止
+
+**Props API：**
+
+| Prop             | 类型      | 默认值       | 说明                          |
+| ---------------- | --------- | ------------ | ----------------------------- |
+| `images`         | `Array`   | `[]` *(必填)* | 图片列表，每项 `{ url, alt }` |
+| `initialIndex`   | `Number`  | `0`          | 初始激活第几张                |
+| `autoplayDelay`  | `Number`  | `5000`       | 自动播放间隔（毫秒，0 表示不自动播放） |
+| `loop`           | `Boolean` | `true`       | 是否循环播放                  |
+
+**使用示例：**
+
+````vue
+<!-- filepath: src/views/Home.vue -->
+<template>
+    <SimpleCarousel :images="bannerImages" :autoplay-delay="4000" />
+</template>
+
+<script setup>
+import SimpleCarousel from '@/components/SimpleCarousel.vue'
+import banner1 from '@/assets/carousel/mask-group-1.jpg'
+
+const bannerImages = [
+    { url: banner1, alt: 'Banner 1' },
+    /* ... */
+]
+</script>
+````
+
+**实现要点：**
+
+| 关键点                          | 说明                                          |
+| ------------------------------- | --------------------------------------------- |
+| `display: flex` + `flex: 0 0 100%` | 每张 slide 占满容器宽度，首尾相接成轨道       |
+| `translateX(${-idx * 100 + offset}%)` | 切换 / 拖拽时实时计算位置                  |
+| 拖拽 offset 转换为**百分比**（而非 px） | 拖拽距离与容器宽度挂钩，响应式更稳定 |
+| 触摸 `preventDefault()`        | 关闭浏览器默认左右滑切，避免页面后退          |
 
 ---
 

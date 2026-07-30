@@ -132,6 +132,7 @@ function getSlideStyle(i) {
     cursor: grab;
     user-select: none;
     touch-action: pan-y;
+    overflow: hidden;
 
     &:active {
         cursor: grabbing;

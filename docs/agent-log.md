@@ -259,6 +259,68 @@ Host ssh.github.com
 
 ---
 
+### 2026-07-30 · session 2 · 新增 SimpleCarousel（横向横幅轮播）
+
+**用户诉求**：复用 `assets/Mask group*.jpg`，新增一个**普通效果**的轮播（区别于已有的 CoverflowCarousel 3D 翻页）。
+
+#### 📂 文件变更
+
+| 动作 | 路径                                                       |
+| ---- | ---------------------------------------------------------- |
+| 新增 | `src/components/SimpleCarousel.vue`                        |
+| 改动 | `src/views/Home.vue`（同时演示两个组件）                   |
+| 改动 | `README.md`（新增 2️⃣ 组件章节）                           |
+| 改动 | `docs/agent-log.md`（本记录）                              |
+| 移动 | `assets/*.png/jpg` → `src/assets/carousel/mask-group-N.jpg` 等 |
+| 删除 | 根目录 `assets/`（移动后已空）                            |
+
+#### 🔧 关键决策
+
+- **图片位置**：用户放在仓库根 `assets/`，但 Vite 默认不会处理根目录 `assets/`（只在 `public/` 和 `src/assets/` 处理）。改为移到 `src/assets/carousel/`，通过 `import` 引用，Vite 自动 hash。
+- **文件名改名**：原 `Mask group.jpg` 等带空格，不利于 import key。改为 `mask-group-1.jpg ~ 5.jpg`、`group-2.png`、`image-6991.png`（kebab-case）。
+- **不替换 CoverflowCarousel**：原 3D 组件保留，两个组件都在 Home.vue 演示。
+- **移动端箭头常显**：用 `@media (hover: none)` 判断无 hover 设备，箭头不依赖 hover 才显示。
+
+#### ⚙️ SimpleCarousel 关键参数
+
+| 参数                      | 值                                     | 说明                                |
+| ------------------------- | -------------------------------------- | ----------------------------------- |
+| 自动播放间隔              | 5000 ms（默认）                        | 0 表示不自动播放                    |
+| 拖拽切换阈值              | 15% 容器宽度                           | 比 Coverflow 的 25% 更宽松          |
+| slide 宽度                | `flex: 0 0 100%`                       | 每屏一张                            |
+| Track 偏移                | `translateX(${-idx * 100}%)`          | 加 `dragOffsetPct` 实现跟手         |
+| 箭头位置                  | 居中两侧，hover 显示                   | hover 设备：CSS `:hover` 触显       |
+| 圆点激活态                | `width: 22px; border-radius: 4px`     | 拉长成"胶囊"形                      |
+
+#### 🧠 复用 vs 重新设计
+
+| 项        | CoverflowCarousel                  | SimpleCarousel                            |
+| --------- | ---------------------------------- | ----------------------------------------- |
+| 效果      | 3D 翻页（rotateY + translateZ）    | 2D 横向滑动（translateX）                 |
+| 单屏图数  | 5 张（中央 + 两侧 + 远处）         | 1 张                                      |
+| slide 尺寸 | 200×300px（固定）                  | 容器宽度（响应式）                        |
+| 切换交互  | 拖拽 / 点击 / 自动                  | 左右箭头 / 圆点 / 拖拽 / 键盘 / 自动      |
+| props     | `images, initialSlide, autoplayDelay` | `images, initialIndex, autoplayDelay, loop` |
+
+#### 📦 新 commit（session 2）
+
+```
+[pending] feat(carousel): 新增 SimpleCarousel 横向横幅轮播
+  - assets/Mask group*.jpg 移到 src/assets/carousel/ 改名
+  - 新组件：src/components/SimpleCarousel.vue
+  - Home.vue 同时演示两个组件
+  - README.md 新增 SimpleCarousel 章节
+```
+
+#### 🎯 下一阶段候选
+
+- [ ] 处理 `group-2.png`、`image-6991.png`（目前未使用）
+- [ ] 优化 Coverflow + Simple 共存时的视觉间距
+- [ ] `.github/workflows/ci.yml`
+- [ ] LICENSE
+
+---
+
 ## ⚙️ 维护约定
 
 每次 AI 助手在该项目工作时，把本次重要操作以 **倒序** 追加到「会话日志」：
