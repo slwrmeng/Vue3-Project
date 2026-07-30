@@ -1,7 +1,16 @@
 <template>
-    <div class="coverflow" @click="handleClick" @mouseenter="stopAutoplay" @mouseleave="onMouseLeave"
-        @mousedown="onDragStart" @mousemove="onDragMove" @mouseup="onDragEnd" @touchstart.passive="onDragStart"
-        @touchmove.passive="onDragMove" @touchend="onDragEnd">
+    <div
+        class="coverflow"
+        @click="handleClick"
+        @mouseenter="stopAutoplay"
+        @mouseleave="onMouseLeave"
+        @mousedown="onDragStart"
+        @mousemove="onDragMove"
+        @mouseup="onDragEnd"
+        @touchstart.passive="onDragStart"
+        @touchmove.passive="onDragMove"
+        @touchend="onDragEnd"
+    >
         <div v-for="(img, i) in images" :key="i" class="coverflow-slide" :style="getSlideStyle(i)">
             <img :src="img.url" :alt="img.alt" draggable="false" />
         </div>
@@ -39,7 +48,7 @@ function stopAutoplay() {
 }
 
 function handleClick(event) {
-    if (dragMoved) return // 拖动后不触发点击切换
+    if (dragMoved) return
     const slideEl = event.target.closest('.coverflow-slide')
     if (!slideEl) return
     const slides = Array.from(slideEl.parentElement.children)
@@ -47,9 +56,8 @@ function handleClick(event) {
     if (index >= 0) activeIndex.value = index
 }
 
-// 拖动 / 触摸滑动支持
-const SLIDE_WIDTH = 200 // 与 CSS .coverflow-slide 宽度一致
-const DRAG_THRESHOLD = 0.25 // 超过 1/4 slide 宽度才切换
+const SLIDE_WIDTH = 200
+const DRAG_THRESHOLD = 0.25
 let dragStartX = 0
 let dragMoved = false
 
@@ -75,8 +83,7 @@ function onDragMove(e) {
 function onDragEnd() {
     if (!isDragging.value) return
     if (dragOffset.value > DRAG_THRESHOLD) {
-        activeIndex.value =
-            (activeIndex.value - 1 + props.images.length) % props.images.length
+        activeIndex.value = (activeIndex.value - 1 + props.images.length) % props.images.length
     } else if (dragOffset.value < -DRAG_THRESHOLD) {
         activeIndex.value = (activeIndex.value + 1) % props.images.length
     }
@@ -92,19 +99,17 @@ function onMouseLeave() {
 onMounted(startAutoplay)
 onUnmounted(stopAutoplay)
 
-// 计算每个 slide 的 3D 变换
 function getSlideStyle(i) {
     const n = props.images.length
     let offset = i - activeIndex.value
-    // wrap 到 [-n/2, n/2] 区间,模拟无限循环
     if (offset > n / 2) offset -= n
     if (offset < -n / 2) offset += n
 
     const effective = offset + dragOffset.value
 
-    const rotateY = effective * 50 // 激活 ±0°, 邻近 ±50°, 远端 ±100°
-    const translateX = effective * 90 // 横向偏移,正负拉开距离
-    const translateZ = -Math.abs(effective) * 150 // 中间 0, 远处更靠后
+    const rotateY = effective * 50
+    const translateX = effective * 90
+    const translateZ = -Math.abs(effective) * 150
     const scale = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.25)
     const zIndex = -Math.abs(offset)
     const opacity = Math.abs(offset) > 2 ? 0 : 1
@@ -133,7 +138,6 @@ function getSlideStyle(i) {
     user-select: none;
     touch-action: pan-y;
     overflow: hidden;
-
     &:active {
         cursor: grabbing;
     }
@@ -152,14 +156,12 @@ function getSlideStyle(i) {
     border-radius: 10px;
     overflow: hidden;
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-
     img {
         display: block;
         width: 100%;
         height: 100%;
         object-fit: cover;
         -webkit-user-drag: none;
-        user-drag: none;
         pointer-events: none;
     }
 }

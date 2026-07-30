@@ -1,6 +1,5 @@
 <template>
     <div class="home">
-
         <section class="demo-section">
             <SimpleCarousel :images="bannerImages" :autoplay-delay="4000" />
         </section>
@@ -10,7 +9,6 @@
         </section>
 
         <BulletScreen :items="bulletItems" :rows="2" :speed="15" />
-
     </div>
 </template>
 
@@ -19,6 +17,8 @@ import CoverflowCarousel from '@/components/CoverflowCarousel.vue'
 import SimpleCarousel from '@/components/SimpleCarousel.vue'
 import BulletScreen from '@/components/BulletScreen.vue'
 
+import carousel from '@/assets/carousel/image-699.png'
+
 import banner1 from '@/assets/carousel/mask-group-1.jpg'
 import banner2 from '@/assets/carousel/mask-group-2.jpg'
 import banner3 from '@/assets/carousel/mask-group-3.jpg'
@@ -26,8 +26,8 @@ import banner4 from '@/assets/carousel/mask-group-4.jpg'
 import banner5 from '@/assets/carousel/mask-group-5.jpg'
 
 const picsumImages = Array.from({ length: 9 }, (_, i) => ({
-    url: `https://picsum.photos/300/300?random=${i + 1}`,
-    alt: `Picsum ${i + 1}`,
+    url: carousel,
+    alt: 'Carousel',
 }))
 
 const bannerImages = [
@@ -56,6 +56,8 @@ const bulletItems = [
     display: flex;
     flex-direction: column;
     gap: 60px;
+    background-color: #000000;
+    height: 100vh;
 }
 
 .demo-section {
