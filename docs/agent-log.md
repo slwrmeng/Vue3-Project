@@ -52,13 +52,12 @@
                           └──────────┬───────────────────────┘
                                      │ import
                                      ▼
-                          ┌──────────────────────────────────┐
-                          │  src/components/                 │
-                          │  CoverflowCarousel.vue  ⭐       │  🧩 核心组件
-                          │  ─ props: { images,             │  3D Coverflow 轮播
-                          │             initialSlide,       │  (0 第三方依赖)
-                          │             autoplayDelay }     │
-                          └──────────────────────────────────┘
+                          ┌──────────────────────────────────────────┐
+                          │  src/components/                         │
+                          │  CoverflowCarousel.vue  ⭐               │  🧩 3D Coverflow
+                          │  SimpleCarousel.vue                      │  🧩 横向横幅
+                          │  ─ 0 第三方依赖（pure CSS transform）    │
+                          └──────────────────────────────────────────┘
 ```
 
 ### 引用链速查
@@ -69,20 +68,26 @@
 | `main.js`                  | `App.vue` + `router/index.js`           | 安装 / 注册      |
 | `router/index.js`          | `views/Home.vue`                        | 静态导入（无懒加载） |
 | `views/Home.vue`           | `components/CoverflowCarousel.vue`      | 组件引用         |
+| `views/Home.vue`           | `components/SimpleCarousel.vue`         | 组件引用         |
+| `views/Home.vue`           | `src/assets/carousel/*`                 | Vite import hash |
 | `vite.config.js`           | `jsconfig.json`                         | 路径别名同步     |
 
 ---
 
 ## 🧭 设计决策记录
 
-### D-1 · 移除 Swiper，自实现 Coverflow
+### D-1 · 移除 Swiper，自实现轮播
 
-- **时间**：2026-07-30
+- **时间**：2026-07-30（session 1 发起） / 2026-07-30（session 3 完成）
 - **背景**：Swiper CSS 难以覆盖默认值
-- **操作**：
-  - `npm uninstall swiper`（用 `registry.npmmirror.com`）
+- **session 1 操作**：
   - 删除 `src/components/SwiperCoverflow.vue`
-- **结果**：包体积减小，组件 100% 可控
+  - *声明*：`npm uninstall swiper`（**实际未执行成功**，见 K9）
+- **session 3 操作**（最终清理）：
+  - 重写 `src/components/SimpleCarousel.vue` 为纯 CSS 自实现
+  - `npm uninstall swiper --registry https://registry.npmmirror.com`（实际移除）
+  - 从 `package.json` 移除 `swiper` 依赖
+- **结果**：✅ 两个组件均 0 第三方依赖，`node_modules/swiper` 已不存在
 
 ### D-2 · `CoverflowCarousel` 核心参数
 
@@ -318,6 +323,268 @@ Host ssh.github.com
 - [ ] 优化 Coverflow + Simple 共存时的视觉间距
 - [ ] `.github/workflows/ci.yml`
 - [ ] LICENSE
+
+---
+
+### 2026-07-30 · session 3 · SimpleCarousel 纯自实现 + 真正卸载 Swiper
+
+**主题**：把 `SimpleCarousel.vue` 从基于 Swiper 的实现改为纯 CSS 自实现，与 `CoverflowCarousel.vue` 风格统一；实际清理 swiper 依赖。
+
+#### 🔍 现状勘误
+
+| 项 | agent-log 记录 | 实际状态 |
+| --- | --- | --- |
+| `npm uninstall swiper` | 已执行（D-1） | ❌ 未执行；`node_modules/swiper` 仍在 |
+| `SimpleCarousel.vue` 是否依赖 swiper | 未提及 | ❌ 仍 `import Swiper from 'swiper'` |
+
+根因：session 1 的「uninstall」声明没有真正落地，可能当时只删了 `SwiperCoverflow.vue` 这个文件。
+
+#### 📂 文件变更
+
+| 动作 | 路径 |
+| ---- | ---- |
+| 重写 | `src/components/SimpleCarousel.vue`（从 Swiper → 纯 CSS transform） |
+| 改动 | `package.json`（删除 `swiper: ^14.0.7` 依赖） |
+| 删除 | `node_modules/swiper`（via `npm uninstall`） |
+| 改动 | `package-lock.json`（自动同步） |
+| 改动 | `README.md`（SimpleCarousel 章节新增"无第三方依赖" + 循环模式说明） |
+| 改动 | `docs/agent-log.md`（D-1 纠错 + 文件关联图补 SimpleCarousel + 本记录） |
+
+#### 🔧 SimpleCarousel 自实现关键参数
+
+| 参数                | 值                                     | 说明                                  |
+| ------------------- | -------------------------------------- | ------------------------------------- |
+| 动画时长            | `TRANSITION_MS = 500`                  | 与 `transition` CSS 同步              |
+| 拖拽阈值            | `DRAG_THRESHOLD = 0.15`（15% 宽度）    | 比 Coverflow 的 25% 更宽松            |
+| track 偏移          | `translateX(${-idx * 100 + dragOffsetPct}%)` | 实时跟手                       |
+| 循环无缝            | 复制首尾 → `realIndex = activeIndex + 1` | 过渡结束后 `isJumping` 禁用 transition 立即跳回 |
+| `touchmove` 绑定    | `addEventListener({ passive: false })` | 必须 non-passive 才能 `preventDefault` 阻止浏览器左右滑切 |
+
+#### 🧠 实现要点（与 CoverflowCarousel 对比）
+
+| 项        | CoverflowCarousel                  | SimpleCarousel                            |
+| --------- | ---------------------------------- | ----------------------------------------- |
+| 效果      | 3D 翻页（rotateY + translateZ）    | 2D 横向滑动（translateX）                 |
+| 单屏图数  | 5 张（中央 + 两侧 + 远处）         | 1 张                                      |
+| 无限循环  | `offset` wrap 到 `[-n/2, n/2]`     | slides 数组复制首尾 + `isJumping` 跳回    |
+| 拖拽阈值  | 25% slide 宽度（200px 固定）        | 15% 容器宽度（响应式 px→%）               |
+| 过渡曲线  | `cubic-bezier(0.25, 0.46, 0.45, 0.94)` | 同左                                  |
+
+#### 🐛 调试中发现 / 处理
+
+| #  | 问题                                         | 处理                                              |
+| -- | -------------------------------------------- | ------------------------------------------------- |
+| K9 | agent-log D-1 记录与实际不符                 | 已在 D-1 中标注实际状态，本 session 真正完成      |
+| K10 | Vue 模板 `@touchmove` 默认 passive           | 改用 `onMounted` + `addEventListener({ passive: false })` 单独绑定 |
+
+#### ✅ 验证
+
+- 全项目 grep `swiper` → 0 匹配
+- `node_modules/swiper` 目录不存在
+- `package.json` 无 `swiper` 依赖
+- 待运行：`npm run build`（session 3 验证步骤）
+
+#### 📌 本 session 学到的（AI 自我复盘）
+
+1. **「声明 ≠ 落地」**：agent-log 中说"已删除"时，要 grep / `ls` 双重验证，不能凭记录信任
+2. **touchmove 的 passive 是隐式陷阱**：Chrome / Vue 模板默认会按 passive 处理，`preventDefault()` 静默失效，必须显式 `addEventListener({ passive: false })`
+3. **循环轮播的标准模式**：复制首尾 + 动画结束后立即跳回，比 JS 层 modulo 计算更"肉眼无感"
+
+#### 🎯 下一阶段候选
+
+- [ ] 跑 `npm run build` 验证打包成功 ✅
+- [ ] 浏览器手动验证 SimpleCarousel：拖拽、触摸、循环、键盘、圆点、箭头
+- [ ] 处理 `group-2.png`、`image-6991.png`（目前未使用）
+- [ ] `.github/workflows/ci.yml`
+- [ ] LICENSE
+
+---
+
+### 2026-07-30 · session 4 · SimpleCarousel 简化 + 丝滑度优化
+
+**用户反馈**：
+1. 删掉箭头和底部指示器（视觉干扰）
+2. 轮播效果不丝滑
+
+#### 📂 文件变更
+
+| 动作 | 路径 |
+| ---- | ---- |
+| 改动 | `src/components/SimpleCarousel.vue` |
+| 改动 | `README.md`（SimpleCarousel 章节：删除箭头/圆点特性，新增丝滑度要点） |
+| 改动 | `docs/agent-log.md`（本记录） |
+
+#### 🎨 视觉简化
+
+- 删除 DOM：`.sc-arrow` × 2、`@click.stop="prev/next"`、`@keydown.left/right` 保留作无障碍快捷键
+- 删除 DOM：`.sc-dots` 容器 + N 个 `.sc-dot`
+- 删除 CSS：`.sc-arrow`（含 `@media (hover: hover/none)` 策略）、`.sc-dots`、`.sc-dot`
+- 删除函数：`goTo()`（圆点没了没调用方）
+
+#### ⚡ 丝滑度优化
+
+| 改动                         | 原值 / 旧逻辑                      | 新值 / 新逻辑                                       |
+| ---------------------------- | ---------------------------------- | --------------------------------------------------- |
+| 过渡时长                     | `TRANSITION_MS = 500`              | `TRANSITION_MS = 400`（减少 20%，跟手性更好）       |
+| 循环跳回时机                 | `watch + setTimeout(TRANSITION_MS)` | `@transitionend` 事件监听 `transform`，精确无延迟 |
+| 自动播放恢复时机             | `onMouseLeave` 立即 `startAutoplay()` | `scheduleAutoplay()` 延迟 1500ms，避免翻页后立刻又自动翻 |
+| 拖动结束恢复时机             | 无（仅在 mouseleave 才恢复）       | `onDragEnd` 内 `scheduleAutoplay()` 延迟 1500ms    |
+| 拖动开始清理                 | 仅 `stopAutoplay()`                | 同时 `clearResumeTimer()`，避免残留 timer 在拖动中触发 |
+| 卸载清理                     | 仅 `stopAutoplay`                  | 同时 `removeEventListener` + `clearResumeTimer`    |
+
+#### 🐛 过程中踩到的坑
+
+| #  | 现象                                       | 处理                                                 |
+| -- | ------------------------------------------ | ---------------------------------------------------- |
+| K11 | 多次 `replace_string_in_file` 时不小心把 `onBeforeUnmount` 的 `removeEventListener` 和 `stopAutoplay` 一并删了，导致组件卸载时 touchmove listener 泄漏 | 重新加回，并补 `clearResumeTimer`                    |
+| K12 | style 块编辑时误保留了 sc-dot 的 `&:hover { background }`，且 `.sc-slide img` 块缺闭合 `}` 和 `;` | 重新写入完整 style 末尾                              |
+
+#### ✅ 验证
+
+- `npm run build` → ✓ 38 modules transformed
+- CSS bundle: 2.75 → **1.74 kB**（gzip 0.95 → 0.70 kB）
+- JS bundle: 94.96 → **93.62 kB**（gzip 37.00 → 36.49 kB）
+
+#### 🧠 关键代码片段
+
+```js
+// transitionend 精准跳回（替代 watch + setTimeout）
+function onTrackTransitionEnd(e) {
+    if (e.propertyName !== 'transform') return
+    if (!props.loop || props.images.length < 2) return
+    if (activeIndex.value !== props.images.length && activeIndex.value !== -1) return
+
+    const target = activeIndex.value === props.images.length ? 0 : props.images.length - 1
+    isJumping.value = true
+    requestAnimationFrame(() => {
+        activeIndex.value = target
+        requestAnimationFrame(() => {
+            isJumping.value = false
+        })
+    })
+}
+```
+
+```js
+// 自动播放恢复延迟
+const AUTOPLAY_RESUME_DELAY = 1500
+
+function scheduleAutoplay() {
+    clearResumeTimer()
+    if (props.autoplayDelay <= 0) return
+    resumeTimer = setTimeout(startAutoplay, AUTOPLAY_RESUME_DELAY)
+}
+```
+
+#### 📌 本 session 学到的
+
+1. **`setTimeout(TRANSITION_MS)` 是脆弱的**：transition 时间被修改、浏览器节流、动画卡顿都会让"动画结束后跳回"时机错位。**`transitionend` 事件才是唯一可靠的真值**
+2. **「自动播放恢复延迟」是轮播的隐形必修课**：用户操作结束立刻重启自动播放会显得"很急"，给一个 1-2s 缓冲让用户掌控感更强
+3. **多次连续 edit 时保留 3-5 行上下文**：本次误删 `onBeforeUnmount` 的部分清理逻辑正是因为边界行不够明显，下次需在前后保留更多锚点
+
+#### 🎯 下一阶段候选
+
+- [x] 浏览器手动验证：拖拽、回弹、循环无缝跳、键盘切换、自动播放恢复（session 5 用户实测确认）
+- [ ] 验证 `isAnimating` 锁在 `display:none` / 组件 unmount 等极端边界下的健壮性
+- [ ] 处理 `group-2.png`、`image-6991.png`（目前未使用）
+- [ ] `.github/workflows/ci.yml`
+- [ ] LICENSE
+
+---
+
+### 2026-07-30 · session 5 · 修复 activeIndex 越界累积 + isAnimating 锁
+
+**主题**：解决用户实测发现的两个 bug：
+1. 拖到 imgN/img1 时 `activeIndex` 持续 ++/-- 不 mod 回
+2. 快速拖动（过渡中再次拖动）会累积 `activeIndex` 越界
+
+---
+
+#### 🐛 Bug 1：拖动后 `activeIndex` 不 mod 回
+
+**根因**：`onDragEnd` 调用顺序错误。`next()` 在 `isDragging.value === true` 时执行，
+此时 `trackStyle` 里 `transition: 'none'`，transform 在 `'none'` 下变化不记录过渡。
+等 `isDragging = false` 时 transition 切回 `'400ms'`，但 transform 已稳定，浏览器认为
+没有变化 → **不触发 `transitionend`** → `activeIndex` 永远卡在越界值。
+
+**修复**：调整 `onDragEnd` 调用顺序——**先 `isDragging.value = false` 再 `next()/prev()`**。
+Vue DOM 更新是批量的，三个 ref 赋值合并到一次 DOM 更新，浏览器看到的是
+「`transition: 400ms` + `transform` 单步变化」→ 正常 400ms 过渡 → `transitionend` 触发
+→ `onTrackTransitionEnd` 处理 → `activeIndex` mod 回真实索引。
+
+```js
+function onDragEnd() {
+    if (!isDragging.value) return
+    const shouldNext = dragOffsetPct.value < -DRAG_THRESHOLD * 100
+    const shouldPrev = dragOffsetPct.value > DRAG_THRESHOLD * 100
+
+    isDragging.value = false   // ① 先恢复 transition
+    dragOffsetPct.value = 0    // ② 再归零偏移（合并到同一次 DOM 更新）
+
+    if (shouldNext) next()     // ③ 此时 transform 在 transition:400ms 下变化
+    else if (shouldPrev) prev()
+
+    scheduleAutoplay()
+}
+```
+
+---
+
+#### 🐛 Bug 2：快速拖动累积
+
+**场景**：用户在 400ms 过渡中再次 mousedown → `isDragging.value = true`，transition 切
+回 `'none'`，浏览器**取消正在进行的过渡**，`transitionend` 不触发。下一轮 `next/prev`
+又让 `activeIndex` 越界，循环累积直到 track 飞出屏幕外（`realIndex` 越界访问 undefined slide）。
+
+**修复**：加 `isAnimating` 锁。过渡开始时锁定，`transitionend` 时解锁。锁定期间
+`next/prev` 直接 return、`onDragStart` 直接 return（用户拖动无响应）。
+
+```js
+const isAnimating = ref(false)
+
+function next() {
+    if (isAnimating.value) return
+    // ... activeIndex 变化
+    isAnimating.value = true
+}
+
+function prev() {
+    if (isAnimating.value) return
+    // ... activeIndex 变化
+    isAnimating.value = true
+}
+
+function onTrackTransitionEnd(e) {
+    if (e.propertyName !== 'transform') return
+    isAnimating.value = false   // 解锁
+    // ... mod 逻辑
+}
+
+function onDragStart(e) {
+    if (isAnimating.value) return   // 过渡期间禁止新拖动
+    // ...
+}
+```
+
+**UX 折衷**：400ms 内拖动尝试被静默拒绝。比"track 飞出屏幕"或"累积到负数"可控得多。
+替代方案对比：
+- **节流**：300ms 内只触发一次 → 误伤用户正常连击
+- **拖动时 mod activeIndex**：会有视觉跳跃（track 瞬切）
+- **锁定**：清晰、不影响正常用户
+
+---
+
+#### 📦 验证
+
+`npm run build` → ✓ 38 modules, JS 93.38 kB / CSS 1.74 kB
+
+#### 📌 本 session 学到的
+
+1. **`transition: 'none'` ↔ `'400ms'` 切换时机**：transitionend 只在 transform 在
+   非 `'none'` 下变化时触发。代码顺序决定浏览器能否"看到"过渡
+2. **Vue 批量 DOM 更新是双刃剑**：避免中间态闪烁的同时，也让依赖"每一步 ref 变化"
+   触发的 transitionend 可能漏掉——必须在 isDragging=false 之后再改 transform
+3. **快速重复操作必须加锁**：拖动、自动播放、按钮点击等高频入口，无锁设计必累积
 
 ---
 

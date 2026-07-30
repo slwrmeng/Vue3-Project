@@ -129,14 +129,13 @@ const scale      = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.25
 
 ### 2️⃣ SimpleCarousel · 横向横幅轮播
 
-经典一屏一张的横向滑动轮播：左右箭头、底部圆点、自动播放、鼠标拖动 / 触摸滑动。
+纯 CSS `transform` 自实现的极简单屏一张横向滑动轮播，**无第三方轮播库依赖**。
+无箭头、无圆点，专注内容本身；自动播放、鼠标拖动 / 触摸滑动、键盘控制、可选循环。
 
 **特性：**
 
 - 🖼️ **常规横向滑动** — `translateX` 单维度变换
-- ⏯️ **自动播放**（默认 5s）— 鼠标悬停暂停
-- 👈👉 **左右箭头** — hover 显示，移动端常显
-- ⚪ **圆点指示器** — 当前激活点拉长变胶囊
+- ⏯️ **自动播放**（默认 5s）— 鼠标悬停暂停，hover 离开 / 拖动结束后延迟 1.5s 再恢复，避免误触
 - 🖱️ **鼠标拖拽切换** — 滑动 ≥ 15% 宽度触发翻页
 - 📱 **触摸滑动** — 移动端手势
 - ⌨️ **键盘左右键** — 焦点在组件上时可用
@@ -177,7 +176,11 @@ const bannerImages = [
 | `display: flex` + `flex: 0 0 100%` | 每张 slide 占满容器宽度，首尾相接成轨道       |
 | `translateX(${-idx * 100 + offset}%)` | 切换 / 拖拽时实时计算位置                  |
 | 拖拽 offset 转换为**百分比**（而非 px） | 拖拽距离与容器宽度挂钩，响应式更稳定 |
-| 触摸 `preventDefault()`        | 关闭浏览器默认左右滑切，避免页面后退          |
+| **循环模式复制首尾**            | slides = `[last, ...images, first]`，track 偏移 +1；用 `@transitionend` 精准监听过渡结束，`isJumping` 状态禁用 transition 立即跳回真实索引 |
+| **丝滑度参数**                  | `TRANSITION_MS = 400`（避免 500ms 偏慢）+ `cubic-bezier(0.25, 0.46, 0.45, 0.94)` + `will-change: transform` |
+| **自动播放恢复延迟**            | hover 离开 / 拖动结束后延迟 1.5s 再启动，避免翻页后立刻又自动翻 |
+| 触摸 `preventDefault()`         | 关闭浏览器默认左右滑切，避免页面后退（需 `addEventListener({ passive: false })` 才能生效） |
+| `touch-action: pan-y`           | 允许垂直滚动，禁用浏览器默认水平滑动手势      |
 
 ---
 
