@@ -1,0 +1,364 @@
+syntax = "proto3";
+
+package slot.goldencentury;
+
+option java_package = "com.block.slot.proto.goldencentury";
+option java_multiple_files = true;
+
+// ============================================================
+// 「黄金世纪」老虎机游戏模块（GoldenCentury）
+// ------------------------------------------------------------
+// Envelope.module = GoldenCenturyRequest，本模块为具体游戏的所有玩家操作：
+//   - 上机 / 下机
+//   - 设置注金、线数、倍率
+//   - 旋转（核心玩法）
+// 所有接口均「需要登录」。
+// ============================================================
+
+// ------------------------------------------------------------
+// MACHINE_LOGIN —— 上机（占用机台并带入余额）
+//   ACTION:  "MACHINE_LOGIN"
+//   Request: GoldenCenturyRequest.machine_login  = MachineLoginRequest
+//   Response:GoldenCenturyResponse.machine_login = MachineInfoResponse
+// ------------------------------------------------------------
+message MachineLoginRequest {
+  // 机台编号
+  string machine_code = 1;
+  // 带入金额（从用户余额转入机台）
+  string in_amount = 2;
+}
+
+// Bonus 符号信息 —— 对应 MachineStateInfoVO.bonusSymbols 中的 BonusSymbolVO
+message BonusSymbol {
+  // 符号 ID（BonusSymbolVO.symbol）
+  int32  symbol = 1;
+  // 分值（BonusSymbolVO.points）
+  int32  points = 2;
+  // 中奖金额（BonusSymbolVO.amount，BigDecimal → string）
+  string amount = 3;
+  // 符号位置索引 [col, row]（BonusSymbolVO.index）
+  repeated int32 index = 4;
+}
+
+// 机台完整状态 —— 与 MachineStateInfoVO 字段一一对应
+message MachineState {
+  // MachineStateInfoVO.credit —— 当前机台 credit
+  string credit                   = 1;
+  // MachineStateInfoVO.win —— 当前局 win
+  string win                      = 2;
+  // MachineStateInfoVO.payout —— 派彩倍数 floor((win - major/grand jackpot) / spinBet)
+  int32  payout                   = 14;
+  // MachineStateInfoVO.lineBet —— 单线注金
+  string line_bet                 = 3;
+  // MachineStateInfoVO.lines —— 激活线数
+  int32  lines                    = 4;
+  // MachineStateInfoVO.multiplier —— 倍率
+  int32  multiplier               = 5;
+  // MachineStateInfoVO.symbols —— 网格符号 JSON（List<List<Integer>> 序列化）
+  string symbols                  = 6;
+  // MachineStateInfoVO.bonusSymbols —— Bonus 符号列表
+  repeated BonusSymbol bonus_symbols  = 7;
+  // MachineStateInfoVO.gameMode —— 游戏模式（DragonLinkGameMode.name()）
+  string game_mode                = 8;
+  // MachineStateInfoVO.bonusFree —— Bonus 剩余免费旋转次数
+  int32  bonus_free                 = 9;
+  // MachineStateInfoVO.featureFree —— Feature 剩余免费旋转次数
+  int32  feature_free                = 10;
+  // MachineStateInfoVO.featureTotalFree —— Feature 总免费旋转次数
+  int32  feature_total_free          = 11;
+  // MachineStateInfoVO.luckyChanceTriggered —— 是否触发 lucky chance
+  bool   lucky_chance_triggered   = 12;
+  // MachineStateInfoVO.machineBetConfigVO —— 投注配置（选项列表）
+  MachineBetConfig machine_bet_config = 13;
+  // MachineStateInfoVO.bonusReelSymbols —— Hold&Spin 5x5 显示条带 JSON（同 bonus_reels 结构）
+  string bonus_reel_symbols       = 15;
+}
+
+// 投注配置 —— 对应 MachineBetConfigVO
+message MachineBetConfig {
+  // MachineBetConfigVO.betOptions —— 单线注金选项列表
+  repeated string  line_bet_options   = 1;
+  // MachineBetConfigVO.betLinesOptions —— 线数选项列表
+  repeated int32   lines_options      = 2;
+  // MachineBetConfigVO.multiplierOptions —— 倍率选项列表
+  repeated int32   multiplier_options = 3;
+}
+
+message MachineInfoResponse {
+  // 游戏类型（如 GOLDEN_CENTURY）
+  string game_type = 1;
+  // 房间类型（如 NORMAL / VIP / HIGH_ROLLER）
+  string room_type = 2;
+  // 房间编号
+  string room_code = 3;
+  // 机台编号
+  string machine_code = 4;
+  // 机台当前完整状态（含投注配置）
+  MachineState machine_state = 5;
+  // 锁定到期时间戳（毫秒），0 表示未锁定
+  int64 lock_expire_time = 6;
+  // 用户钱包总余额（机台余额 + 在线余额）
+  string wallet_balance = 7;
+  // 机台名称
+  string machine_name = 8;
+}
+
+// ------------------------------------------------------------
+// SPIN —— 旋转（核心玩法，扣注金、计算结果、更新余额）
+//   ACTION:  "SPIN"
+//   Request: GoldenCenturyRequest.spin  = SpinRequest
+//   Response:GoldenCenturyResponse.spin = SpinResponse
+// ------------------------------------------------------------
+message SpinRequest {
+  // 机台编号
+  string machine_code = 1;
+}
+
+// SPIN 旋转响应 —— 直接对应 SpinResultInfo（2 个字段）
+message SpinResponse {
+  // SpinResultInfo.machineLoginVO —— 旋转后完整机台状态
+  MachineInfoResponse machine_login_vo = 1;
+  // SpinResultInfo.spinResultVO —— 本次旋转结果
+  SpinResultVO spin_result_vo          = 2;
+  // SpinResultInfo.isExecuteSpin —— 是否成功进行spin
+  bool is_execute_spin                 = 3;
+}
+
+// MachineSpinResultVO 对应
+message SpinResultVO {
+  // MachineSpinResultVO.winAmount —— 本次旋转赢得金额
+  string     win_amount          = 1;
+  // MachineSpinResultVO.payoutAmount —— 本次派彩倍数（剔除 major/grand jackpot 后取整）
+  int32      payout_amount       = 7;
+  // MachineSpinResultVO.reels —— 卷轴结果 JSON（List<List<Integer>> 序列化）
+  string     reels               = 2;
+  // MachineSpinResultVO.bonusReels —— Hold&Spin 卷轴 JSON（List<List<List<Integer>>>，每格 [A,B,C]）
+  string     bonus_reels         = 8;
+  // MachineSpinResultVO.winningLines —— 中奖线 JSON（Map<Integer,WinningLinesVO> 序列化）
+  string     winning_lines       = 3;
+  // MachineSpinResultVO.spinGameMode —— 本次旋转游戏模式
+  string     spin_game_mode      = 4;
+  // MachineSpinResultVO.freeSpinTriggered —— 是否触发免费旋转
+  bool       free_spin_triggered = 5;
+  // MachineSpinResultVO.bonusWinDataVO —— Bonus 中奖数据（为空则未触发）
+  BonusWinData bonus_win_data        = 6;
+}
+
+// BonusWinDataVO 对应
+message BonusWinData {
+  // BonusWinDataVO.winAmount —— HOLD_SPIN_MODE 模式总中奖金额
+  string                  win_amount       = 1;
+  // BonusWinDataVO.jackpotWinData —— 各奖项明细列表
+  repeated JackpotWinItem jackpot_win_data = 2;
+}
+
+// JackpotWinVO 对应
+message JackpotWinItem {
+  // JackpotWinVO.winAmount —— 该奖项中奖金额
+  string win_amount   = 1;
+  // JackpotWinVO.jackpotType —— 奖项类型（GRAND_JACKPOT / MAJOR_JACKPOT / MINOR_BONUS / MINI_BONUS）
+  string jackpot_type = 2;
+}
+
+
+// ------------------------------------------------------------
+// MachineSetInfoResponse —— SET_BET / SET_LINES / SET_MULTIPLIER 统一响应
+//   仅包含投注相关字段，不含 credit / symbols 等完整状态
+// ------------------------------------------------------------
+message MachineSetInfoResponse {
+  // 机台编号
+  string machine_code = 1;
+  // MachineSetInfoVO.lineBet —— 单线注金
+  string line_bet = 2;
+  // MachineSetInfoVO.lines —— 激活线数
+  int32  lines = 3;
+  // MachineSetInfoVO.multiplier —— 倍率
+  int32  multiplier = 4;
+  // MachineSetInfoVO.machineBetConfigVO —— 投注配置（选项列表）
+  MachineBetConfig machine_bet_config = 5;
+  // MachineSetInfoVO.luckyChanceTriggered —— 是否触发 lucky chance
+  bool   lucky_chance_triggered = 6;
+}
+
+// ------------------------------------------------------------
+// SET_MULTIPLIER —— 设置倍率
+//   ACTION:  "SET_MULTIPLIER"
+//   Request: GoldenCenturyRequest.set_multiplier    = SetMultiplierRequest
+//   Response:GoldenCenturyResponse.machine_set_info = MachineSetInfoResponse
+// ------------------------------------------------------------
+message SetMultiplierRequest {
+  // 机台编号
+  string machine_code = 1;
+  // 新倍率
+  string multiplier = 2;
+}
+
+// ------------------------------------------------------------
+// SET_LINES —— 设置线数
+//   ACTION:  "SET_LINES"
+//   Request: GoldenCenturyRequest.set_lines          = SetLinesRequest
+//   Response:GoldenCenturyResponse.machine_set_info  = MachineSetInfoResponse
+// ------------------------------------------------------------
+message SetLinesRequest {
+  // 机台编号
+  string machine_code = 1;
+  // 新线数
+  string lines = 2;
+}
+
+// ------------------------------------------------------------
+// SET_BET —— 设置注金
+//   ACTION:  "SET_BET"
+//   Request: GoldenCenturyRequest.set_bet            = SetBetRequest
+//   Response:GoldenCenturyResponse.machine_set_info  = MachineSetInfoResponse
+// ------------------------------------------------------------
+message SetBetRequest {
+  // 机台编号
+  string machine_code = 1;
+  // 新注金（须为该房间 bet_info 中允许的档位）
+  string bet_amount = 2;
+}
+
+// ------------------------------------------------------------
+// SPECTATE —— 观战（查看指定机台当前状态，不占用机台）
+//   ACTION:  "SPECTATE"
+//   Request: GoldenCenturyRequest.spectate  = SpectateRequest
+//   Response:GoldenCenturyResponse.spectate = MachineInfoResponse
+// ------------------------------------------------------------
+message SpectateRequest {
+  // 机台编号
+  string machine_code = 1;
+}
+
+// ------------------------------------------------------------
+// QUICK_SEAT —— 快速入座（指定房间，随机分配空闲机台并上机）
+//   ACTION:  "QUICK_SEAT"
+//   Request: GoldenCenturyRequest.quick_seat  = QuickSeatRequest
+//   Response:GoldenCenturyResponse.quick_seat = MachineInfoResponse
+// ------------------------------------------------------------
+message QuickSeatRequest {
+  // 房间编号
+  string room_code = 1;
+  // 带入金额（可选，不传则使用全部可用余额）
+  string in_amount = 2;
+}
+
+// ------------------------------------------------------------
+// MACHINE_LOCK —— 锁定机台（机台使用者可临时锁定，防他人占用）
+//   ACTION:  "MACHINE_LOCK"
+//   Request: GoldenCenturyRequest.machine_lock_req  = MachineLockRequest
+//   Response:GoldenCenturyResponse.machine_lock     = MachineLockResponse
+// ------------------------------------------------------------
+message MachineLockRequest {
+  // 机台编号
+  string machine_code = 1;
+  // 锁定时长（秒）
+  int64 lock_seconds = 2;
+}
+
+message MachineLockResponse {
+  // 机台编号
+  string machine_code = 1;
+  // 锁定到期时间戳（毫秒）
+  int64 lock_expire_time = 2;
+}
+
+// ------------------------------------------------------------
+// MACHINE_UNLOCK —— 解锁机台
+//   ACTION:  "MACHINE_UNLOCK"
+//   Request: GoldenCenturyRequest.machine_unlock_req  = MachineUnlockRequest
+//   Response:GoldenCenturyResponse.machine_unlock     = MachineUnlockResponse
+// ------------------------------------------------------------
+message MachineUnlockRequest {
+  // 机台编号
+  string machine_code = 1;
+}
+
+message MachineUnlockResponse {
+  // 机台编号
+  string machine_code = 1;
+}
+
+// ------------------------------------------------------------
+// MACHINE_LOGOUT —— 下机（结算并把余额转回用户钱包）
+//   ACTION:  "MACHINE_LOGOUT"
+//   Request: GoldenCenturyRequest.machine_logout  = MachineLogoutRequest
+//   Response:GoldenCenturyResponse.machine_info   = MachineInfoResponse
+// ------------------------------------------------------------
+message MachineLogoutRequest {
+  // 机台编号
+  string machine_code = 1;
+}
+
+
+// ------------------------------------------------------------
+// RECONNECT —— 断线重连（已在上机状态的用户重新获取机台状态）
+//   ACTION:  "RECONNECT"
+//   Request: GoldenCenturyRequest.reconnect  = ReconnectRequest
+//   Response:GoldenCenturyResponse.reconnect = MachineInfoResponse
+// ------------------------------------------------------------
+message ReconnectRequest {}
+
+// ------------------------------------------------------------
+// CLOSE_CHOOSE_DRAGON —— 关闭选龙弹窗（无业务，仅通知观战者）
+//   ACTION:  "CLOSE_CHOOSE_DRAGON"
+//   Request: GoldenCenturyRequest.close_choose_dragon = CloseDragonRequest
+//   Response: 无业务体，直接 ok
+// ------------------------------------------------------------
+message CloseDragonRequest {
+  // 机台编号
+  string machine_code = 1;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 黄金世纪游戏请求体（Envelope.module = golden_century）
+//
+// ACTION ↔ oneof 字段：
+//   "MACHINE_LOGIN"   -> machine_login
+//   "MACHINE_LOGOUT"  -> machine_logout
+//   "QUICK_SEAT"      -> quick_seat
+//   "SPECTATE"        -> spectate
+//   "SPIN"            -> spin
+//   "CHOOSE_DRAGON"   -> choose_dragon
+//   "SET_BET"         -> set_bet
+//   "SET_LINES"       -> set_lines
+//   "SET_MULTIPLIER"  -> set_multiplier
+//   "SET_MULTIPLIER"  -> set_multiplier
+message GoldenCenturyRequest {
+  oneof body {
+    MachineLoginRequest     machine_login      = 1; // ACTION: MACHINE_LOGIN
+    MachineLogoutRequest    machine_logout     = 2; // ACTION: MACHINE_LOGOUT
+    SpinRequest             spin               = 3; // ACTION: SPIN
+    SetBetRequest           set_bet            = 4; // ACTION: SET_BET
+    SetLinesRequest         set_lines          = 5; // ACTION: SET_LINES
+    SetMultiplierRequest    set_multiplier     = 6; // ACTION: SET_MULTIPLIER
+    QuickSeatRequest        quick_seat         = 7; // ACTION: QUICK_SEAT
+    SpectateRequest         spectate           = 8; // ACTION: SPECTATE
+    ReconnectRequest        reconnect          = 9; // ACTION: RECONNECT
+    MachineLockRequest      machine_lock_req   = 10; // ACTION: MACHINE_LOCK
+    MachineUnlockRequest    machine_unlock_req = 11; // ACTION: MACHINE_UNLOCK
+    SpinRequest             choose_dragon      = 12; // ACTION: CHOOSE_DRAGON
+    CloseDragonRequest      close_choose_dragon = 13; // ACTION: CLOSE_CHOOSE_DRAGON
+  }
+}
+
+// 黄金世纪游戏响应体（Response.module = golden_century）
+//
+// 注意:
+//   - MACHINE_LOGIN / MACHINE_LOGOUT / QUICK_SEAT / SPECTATE / RECONNECT
+//     共用 machine_info 字段；客户端通过 Response.action 区分动作。
+//   - SET_BET / SET_LINES / SET_MULTIPLIER
+//     共用 machine_set_info 字段，仅返回投注相关字段。
+//   - CHOOSE_DRAGON 与 SPIN 共用 spin 字段；客户端通过 Response.action 区分动作。
+message GoldenCenturyResponse {
+  oneof body {
+    MachineInfoResponse    machine_info     = 1; // ACTION: MACHINE_LOGIN / MACHINE_LOGOUT / QUICK_SEAT / SPECTATE / RECONNECT
+    SpinResponse           spin             = 2; // ACTION: SPIN / CHOOSE_DRAGON
+    MachineLockResponse    machine_lock     = 3; // ACTION: MACHINE_LOCK
+    MachineUnlockResponse  machine_unlock   = 4; // ACTION: MACHINE_UNLOCK
+    MachineSetInfoResponse machine_set_info = 5; // ACTION: SET_BET / SET_LINES / SET_MULTIPLIER
+  }
+}

@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package slot.referral;
+
+import "page.proto";
+
+option java_package = "com.block.slot.proto.referral";
+option java_multiple_files = true;
+
+// ============================================================
+// 邀请模块（Referral）
+// ------------------------------------------------------------
+// Envelope.module = ReferralRequest，所有接口均「需要登录」。
+// ============================================================
+
+// ------------------------------------------------------------
+// REFERRAL_MY_STATS —— 我的邀请统计（无入参）
+//   ACTION:  "REFERRAL_MY_STATS"
+//   Request: ReferralRequest.my_stats  = ReferralMyStatsRequest
+//   Response:ReferralResponse.my_stats = ReferralStatsResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message ReferralMyStatsRequest {}
+
+message ReferralStatsResponse {
+  // 通过我的邀请码注册的人数
+  int32  registered_count   = 1;
+  // 已达成佣金条件的被邀请人数
+  int32  succeeded_count    = 2;
+  // 我累计获得的邀请奖金
+  string total_reward       = 3;
+  // 我的邀请码
+  string invitation_code    = 4;
+  // 我的邀请链接（baseUrl 已拼接邀请码，可直接分享）
+  string invitation_url     = 5;
+  // 好友累计总投注金额
+  string invitee_total_bet  = 6;
+  // 我累计获得的返现金额
+  string total_rebate_amount = 7;
+}
+
+// ------------------------------------------------------------
+// REFERRAL_REWARD_CONFIG —— 邀请奖励配置（无入参）
+//   ACTION:  "REFERRAL_REWARD_CONFIG"
+//   Request: ReferralRequest.reward_config  = ReferralRewardConfigRequest
+//   Response:ReferralResponse.reward_config = ReferralRewardConfigResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message ReferralRewardConfigRequest {}
+
+// 邀请人阶梯奖励单项
+message ReferralRewardTierItem {
+  // 阶梯起始（含）成功邀请次数
+  int32  min_count   = 1;
+  // 阶梯结束（含）成功邀请次数，0 表示无上限
+  int32  max_count   = 2;
+  // 该阶梯对应的邀请人单次奖励金额
+  string reward      = 3;
+  // 累计可获得的总奖励金额
+  string cumulative  = 4;
+}
+
+message ReferralRewardConfigResponse {
+  // 邀请人阶梯奖励列表
+  repeated ReferralRewardTierItem tiers          = 1;
+  // 被邀请人固定奖励金额
+  string                          invitee_reward = 2;
+}
+
+// ------------------------------------------------------------
+// REFERRAL_MY_LIST —— 我的邀请列表（分页）
+//   ACTION:  "REFERRAL_MY_LIST"
+//   Request: ReferralRequest.my_list  = ReferralMyListRequest
+//   Response:ReferralResponse.my_list = ReferralMyListResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message ReferralMyListRequest {
+  // 通用分页参数
+  slot.page.PageRequest page = 1;
+}
+
+// 邀请列表单条记录
+message ReferralRecordItem {
+  // 被邀请人昵称
+  string invitee_nickname      = 1;
+  // 被邀请人头像 URL
+  string invitee_avatar        = 2;
+  // 被邀请人当前 VIP 等级
+  int32  invitee_vip_level     = 3;
+  // 状态：0-邀请注册（待完成），1-邀请成功
+  int32  status                = 4;
+  // 邀请人获得的奖励金额（状态=0时为空串）
+  string inviter_reward        = 5;
+  // 该次成功时的累计成功次数
+  int32  current_success_count = 6;
+  // 创建时间（yyyy-MM-dd）
+  string create_date           = 7;
+}
+
+message ReferralMyListResponse {
+  slot.page.PageMeta           meta = 1;
+  repeated ReferralRecordItem  list = 2;
+}
+
+// ------------------------------------------------------------
+// INVITE_REBATE_LIST —— 分页查询被邀请人反水投注明细（读 TbInviteRebateDetail）
+//   ACTION:  "INVITE_REBATE_LIST"
+//   Request: ReferralRequest.invite_rebate_list  = InviteRebateListRequest
+//   Response:ReferralResponse.invite_rebate_list = InviteRebateListResponse
+//   鉴权: 需登录（当前用户作为邀请人，只能查自己名下明细）
+// ------------------------------------------------------------
+message InviteRebateListRequest {
+  // 通用分页参数（排序通过 page.sort 传递，例如 { field: "total_bet", order: "DESC" }）
+  // 支持的排序字段：create_time（默认）/ total_bet / rebate_amount
+  slot.page.PageRequest  page = 1;
+}
+
+// 反水投注明细单条记录
+message InviteRebateItem {
+  // 关联交易流水号
+  string trans_sn           = 1;
+  // 被邀请人昵称
+  string invitee_nickname   = 2;
+  // 被邀请人头像 URL
+  string invitee_avatar_url = 3;
+  // 被邀请人当前 VIP 等级
+  int32  invitee_vip_level  = 4;
+  // 被邀请人本批次累计投注金额
+  string total_bet          = 5;
+  // 反水比例 (%)
+  string rebate_ratio       = 6;
+  // 邀请人获得的反水金额
+  string rebate_amount      = 7;
+  // 创建日期（yyyy-MM-dd）
+  string create_date        = 8;
+}
+
+message InviteRebateListResponse {
+  // 分页元信息
+  slot.page.PageMeta       meta = 1;
+  // 当前页明细列表
+  repeated InviteRebateItem  list = 2;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 邀请模块请求体（Envelope.module = referral）
+//
+// ACTION ↔ oneof 字段：
+//   "REFERRAL_MY_STATS"      -> my_stats
+//   "REFERRAL_REWARD_CONFIG" -> reward_config
+//   "REFERRAL_MY_LIST"       -> my_list
+//   "INVITE_REBATE_LIST"     -> invite_rebate_list
+message ReferralRequest {
+  oneof body {
+    ReferralMyStatsRequest      my_stats           = 1; // ACTION: REFERRAL_MY_STATS
+    ReferralRewardConfigRequest reward_config      = 2; // ACTION: REFERRAL_REWARD_CONFIG
+    ReferralMyListRequest       my_list            = 3; // ACTION: REFERRAL_MY_LIST
+    InviteRebateListRequest     invite_rebate_list = 4; // ACTION: INVITE_REBATE_LIST
+  }
+}
+
+// 邀请模块响应体（Response.module = referral）
+message ReferralResponse {
+  oneof body {
+    ReferralStatsResponse        my_stats           = 1; // ACTION: REFERRAL_MY_STATS
+    ReferralRewardConfigResponse reward_config      = 2; // ACTION: REFERRAL_REWARD_CONFIG
+    ReferralMyListResponse       my_list            = 3; // ACTION: REFERRAL_MY_LIST
+    InviteRebateListResponse     invite_rebate_list = 4; // ACTION: INVITE_REBATE_LIST
+  }
+}
+

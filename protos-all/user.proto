@@ -1,0 +1,318 @@
+syntax = "proto3";
+
+package slot.user;
+
+option java_package = "com.block.slot.proto.user";
+option java_multiple_files = true;
+
+import "page.proto";
+
+// ============================================================
+// 用户模块（User）
+// ------------------------------------------------------------
+// Envelope.module = UserRequest，所有接口均「需要登录」。
+// 客户端必须先完成 LOGIN / TOKEN_LOGIN，Session 绑定 memberNo 后才能调用。
+// ============================================================
+
+// ------------------------------------------------------------
+// BIND_EMAIL —— 绑定邮箱
+//   ACTION:  "BIND_EMAIL"
+//   Request: UserRequest.bind_email = BindEmailRequest
+//   Response:UserResponse.user_info = UserInfoResponse
+//   鉴权:    需登录
+//   流程:    滑块验证 -> CAPTCHA_VERIFY -> SEND_CODE(channel=EMAIL, biz_type=BIND_EMAIL)
+//            -> BIND_EMAIL(直接传 code，无需 VERIFY_CODE / verify_token)
+//   限制:    当前账号尚未绑定邮箱
+// ------------------------------------------------------------
+message BindEmailRequest {
+  // 要绑定的邮箱地址
+  string email = 1;
+  // SEND_CODE 收到的验证码
+  string code = 2;
+}
+
+// ------------------------------------------------------------
+// BIND_PHONE —— 绑定手机号
+//   ACTION:  "BIND_PHONE"
+//   Request: UserRequest.bind_phone = BindPhoneRequest
+//   Response:UserResponse.user_info = UserInfoResponse
+//   鉴权:    需登录
+//   流程:    滑块验证 -> CAPTCHA_VERIFY -> SEND_CODE(channel=SMS, biz_type=BIND_PHONE)
+//            -> BIND_PHONE(直接传 code，无需 VERIFY_CODE / verify_token)
+//   限制:    当前账号尚未绑定手机号
+// ------------------------------------------------------------
+message BindPhoneRequest {
+  // 要绑定的手机国家区号
+  string phone_code = 1;
+  // 要绑定的手机号
+  string phone_number = 2;
+  // SEND_CODE 收到的验证码
+  string code = 3;
+}
+
+// ------------------------------------------------------------
+// GET_USER_INFO —— 获取当前登录用户信息（无入参）
+//   ACTION:  "GET_USER_INFO"
+//   Request: UserRequest.get_user_info = GetUserInfoRequest
+//   Response:UserResponse.user_info    = UserInfoResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message GetUserInfoRequest {}
+
+message UserInfoResponse {
+  // 会员编号
+  string member_no = 1;
+  // 用户名
+  string nickname = 2;
+  // 手机国家区号
+  string phone_code = 3;
+  // 手机号（脱敏）
+  string phone_number = 4;
+  // 绑定的邮箱（未绑定时为空字符串）
+  string email = 5;
+  // 性别: 0-未知 / 1-男 / 2-女
+  int32 gender = 6;
+  // 生日 yyyy-MM-dd（未设置时为空字符串）
+  string birthday = 7;
+  // 头像 URL（未设置时为空字符串）
+  string avatar_url = 8;
+  // 是否已设置资金密码
+  bool fund_password_set = 9;
+  // VIP 等级
+  int32 vip_level = 10;
+  // 注册类型：EMAIL / PHONE
+  string register_type = 11;
+}
+
+// ------------------------------------------------------------
+// REFERRAL_MY_STATS —— 已迁移至 referral.proto / ReferralRequest
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// SET_GENDER —— 设置性别（仅限未设置时可调用）
+//   ACTION:  "SET_GENDER"
+//   Request: UserRequest.set_gender = SetGenderRequest
+//   Response:无业务体（仅 Response.code）
+//   鉴权:    需登录
+//   限制:    gender 已设置（非 0）后不可再修改
+// ------------------------------------------------------------
+message SetGenderRequest {
+  // 性别: 1-男 / 2-女
+  int32 gender = 1;
+}
+
+// ------------------------------------------------------------
+// SET_BIRTHDAY —— 设置生日（仅限未设置时可调用）
+//   ACTION:  "SET_BIRTHDAY"
+//   Request: UserRequest.set_birthday = SetBirthdayRequest
+//   Response:无业务体（仅 Response.code）
+//   鉴权:    需登录
+//   限制:    birthday 已设置后不可再修改
+// ------------------------------------------------------------
+message SetBirthdayRequest {
+  // 生日（格式 yyyy-MM-dd）
+  string birthday = 1;
+}
+
+// ------------------------------------------------------------
+// SET_AVATAR —— 设置头像
+//   ACTION:  "SET_AVATAR"
+//   Request: UserRequest.set_avatar = SetAvatarRequest
+//   Response:无业务体（仅 Response.code）
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message SetAvatarRequest {
+  // 头像图片 URL
+  string avatar_url = 1;
+}
+
+// ------------------------------------------------------------
+// SET_NICKNAME —— 修改昵称
+//   ACTION:  "SET_NICKNAME"
+//   Request: UserRequest.set_nickname = SetNicknameRequest
+//   Response:UserResponse.user_info    = UserInfoResponse
+//   鉴权:    需登录
+//   限制:    昵称 1~64 字符，不可为空白
+// ------------------------------------------------------------
+message SetNicknameRequest {
+  // 新昵称
+  string nickname = 1;
+}
+
+// ------------------------------------------------------------
+// SET_FUND_PASSWORD —— 设置/重置资金密码（验证码 + 新密码）
+//   ACTION:  "SET_FUND_PASSWORD"
+//   Request: UserRequest.set_fund_password = SetFundPasswordRequest
+//   Response:无业务体（仅 Response.code）
+//   鉴权:    需登录
+//   流程:    CAPTCHA_VERIFY -> SEND_CODE(biz_type=FUND_PASSWORD, channel=SMS/EMAIL)
+//            -> SET_FUND_PASSWORD
+// ------------------------------------------------------------
+message SetFundPasswordRequest {
+  // 验证码渠道: SMS | EMAIL
+  string channel = 1;
+  // SEND_CODE 收到的验证码
+  string code = 2;
+  // 资金密码
+  string password = 3;
+}
+
+// ------------------------------------------------------------
+// GET_CUSTOMER_SERVICE_URL —— 获取客服链接（无入参）
+//   ACTION:  "GET_CUSTOMER_SERVICE_URL"
+//   Request: UserRequest.get_customer_service_url = GetCustomerServiceUrlRequest
+//   Response:UserResponse.customer_service_url    = CustomerServiceUrlResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message GetCustomerServiceUrlRequest {}
+
+message CustomerServiceUrlResponse {
+  // 客服跳转链接（已拼接 JWT Token）
+  string url = 1;
+}
+
+// ------------------------------------------------------------
+// GET_H5_ACCESS —— 获取 H5 访问凭证（无入参）
+//   ACTION:  "GET_H5_ACCESS"
+//   Request: UserRequest.get_h5_access = GetH5AccessRequest
+//   Response:UserResponse.h5_access     = H5AccessResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message GetH5AccessRequest {}
+
+message H5AccessResponse {
+  // H5 业务页 base URL（来自 commonConfig，末尾不含 /）
+  string base_url = 1;
+  // H5 HTTP 接口访问 ticket（JWT，30 分钟有效）
+  string ticket = 2;
+  // ticket 过期时间（毫秒时间戳）
+  int64 ticket_expire_time = 3;
+}
+
+// ------------------------------------------------------------
+// GET_BET_STATS —— 查询本人投注统计（每个 GameType 一条聚合记录）
+//   ACTION:  "GET_BET_STATS"
+//   Request: UserRequest.get_bet_stats  = GetBetStatsRequest
+//   Response:UserResponse.get_bet_stats = BetStatsResponse
+//   鉴权:    需登录
+//   说明:    game_type 留空则返回全部游戏类型的统计列表
+// ------------------------------------------------------------
+message GetBetStatsRequest {
+  // 游戏类型（如 GOLDEN_CENTURY），留空返回全部
+  string game_type = 1;
+}
+
+message BetStatsResponse {
+  // 总 spin 次数（所有游戏类型汇总）
+  int32  total_spin_count = 1;
+  // 总流水
+  string total_turnover = 2;
+  // 总赢取金额
+  string total_win_amount = 3;
+  // 总输赢（正为赢，负为输）
+  string total_win_loss = 4;
+  // 最近游玩时间（毫秒时间戳）
+  int64  last_play_time = 5;
+}
+
+// ------------------------------------------------------------
+// BET_RECORDS —— 分页查询本人投注记录（上机记录列表）
+//   ACTION:  "BET_RECORDS"
+//   Request: UserRequest.bet_records  = BetRecordsRequest
+//   Response:UserResponse.bet_records = BetRecordsPageResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message BetRecordsRequest {
+  // 分页参数（page_num / page_size）
+  slot.page.PageRequest page      = 1;
+  // 游戏类型过滤（留空则查全部）
+  string                game_type = 2;
+}
+
+message BetRecordItem {
+  // 上机会话流水号
+  string session_sn = 1;
+  // 游戏类型
+  string game_type = 2;
+  // 游戏名称（GameType.desc）
+  string game_name = 16;
+  // 房间编号
+  string room_code = 3;
+  // 房间名称
+  string room_name = 4;
+  // 房间类型（NORMAL / VIP / HIGH_ROLLER）
+  string room_type = 5;
+  // 机台编号
+  string machine_code = 6;
+  // 机台名称
+  string machine_name = 7;
+  // 总投注额（单注 × 线数 × 倍率）
+  string total_bet = 8;
+  // 盈亏金额（正为赢，负为输）
+  string profit_loss = 9;
+  // 是否中过 Grand Jackpot
+  bool   grand_jackpot_win = 10;
+  // 本次上机 Grand Jackpot 累计奖金
+  string grand_jackpot_amount = 11;
+  // 是否中过 Major Jackpot
+  bool   major_jackpot_win = 12;
+  // 本次上机 Major Jackpot 累计奖金
+  string major_jackpot_amount = 13;
+  // 游戏局数
+  int32  total_rounds = 14;
+  // 上机时间（yyyy-MM-dd HH:mm:ss）
+  string create_time = 15;
+}
+
+message BetRecordsPageResponse {
+  // 分页元信息
+  slot.page.PageMeta       meta = 1;
+  // 当前页列表
+  repeated BetRecordItem   list = 2;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 用户模块请求体（Envelope.module = user）
+//
+// ACTION ↔ oneof 字段：
+//   "BIND_EMAIL"                  -> bind_email
+//   "BIND_PHONE"                  -> bind_phone
+//   "GET_USER_INFO"               -> get_user_info
+//   "REFERRAL_MY_STATS"           -> referral_my_stats
+//   "GET_CUSTOMER_SERVICE_URL"    -> get_customer_service_url
+//   "GET_H5_ACCESS"               -> get_h5_access
+//   "SET_AVATAR"                  -> set_avatar
+//   "SET_GENDER"                  -> set_gender
+//   "SET_BIRTHDAY"                -> set_birthday
+//   "SET_NICKNAME"                -> set_nickname
+//   "SET_FUND_PASSWORD"           -> set_fund_password
+message UserRequest {
+  oneof body {
+    GetUserInfoRequest            get_user_info               = 3;  // ACTION: GET_USER_INFO
+    BindPhoneRequest              bind_phone                  = 4;  // ACTION: BIND_PHONE
+    BindEmailRequest              bind_email                  = 5;  // ACTION: BIND_EMAIL
+    GetCustomerServiceUrlRequest  get_customer_service_url    = 6;  // ACTION: GET_CUSTOMER_SERVICE_URL
+    GetH5AccessRequest            get_h5_access               = 13; // ACTION: GET_H5_ACCESS
+    SetAvatarRequest              set_avatar                  = 7;  // ACTION: SET_AVATAR
+    SetGenderRequest              set_gender                  = 8;  // ACTION: SET_GENDER
+    SetBirthdayRequest            set_birthday                = 9;  // ACTION: SET_BIRTHDAY
+    GetBetStatsRequest            get_bet_stats               = 10; // ACTION: GET_BET_STATS
+    BetRecordsRequest             bet_records                 = 11; // ACTION: BET_RECORDS
+    SetNicknameRequest            set_nickname                = 12; // ACTION: SET_NICKNAME
+    SetFundPasswordRequest        set_fund_password           = 14; // ACTION: SET_FUND_PASSWORD
+  }
+}
+
+// 用户模块响应体（Response.module = user）
+message UserResponse {
+  oneof body {
+    UserInfoResponse           user_info                = 1; // ACTION: GET_USER_INFO
+    CustomerServiceUrlResponse customer_service_url     = 3; // ACTION: GET_CUSTOMER_SERVICE_URL
+    H5AccessResponse           h5_access                = 6; // ACTION: GET_H5_ACCESS
+    BetStatsResponse           get_bet_stats            = 4; // ACTION: GET_BET_STATS
+    BetRecordsPageResponse     bet_records              = 5; // ACTION: BET_RECORDS
+  }
+}

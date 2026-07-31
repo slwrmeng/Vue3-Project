@@ -1,0 +1,163 @@
+syntax = "proto3";
+
+package slot.activity;
+
+option java_package = "com.block.slot.proto.activity";
+option java_multiple_files = true;
+
+// ============================================================
+// 活动模块（Activity）
+// ------------------------------------------------------------
+// Envelope.module = ActivityRequest
+// 包含活动列表、签到活动、获取活动 H5 链接等接口。
+// ============================================================
+
+// 活动项（列表 / 签到详情等通用展示结构）
+message ActivityItem {
+  string code         = 1;
+  string type         = 2;
+  string cover_image  = 3;
+  // 开始时间（yyyy-MM-dd HH:mm:ss，未设置则为空字符串）
+  string start_time   = 4;
+  // 结束时间（yyyy-MM-dd HH:mm:ss，未设置则为空字符串）
+  string end_time     = 5;
+  string description  = 6;
+  // 活动标题
+  string title        = 7;
+  // 是否展示操作按钮
+  bool   show_button  = 8;
+  // 按钮文案（show_button=true 时有效）
+  string button_text  = 9;
+  // 轮播 Banner 图（未配置则为空，前端可 fallback cover_image）
+  string banner_image = 10;
+  // 排序（升序，小的在前）
+  int32  sort_order   = 11;
+  // 跳转类型 NONE / H5 / H5_TICKET / APP / EXTERNAL
+  string jump_type    = 12;
+  // 跳转地址
+  string jump_url     = 13;
+}
+
+// ------------------------------------------------------------
+// ACTIVITY_LIST —— 获取活动列表（公开，无需登录）
+//   ACTION:  "ACTIVITY_LIST"
+// ------------------------------------------------------------
+message GetActivityListRequest {}
+
+message GetActivityListResponse {
+  repeated ActivityItem list = 1;
+}
+
+// ------------------------------------------------------------
+// ACTIVITY_BANNER_LIST —— 个人中心活动轮播列表（需登录，无入参）
+//   ACTION:  "ACTIVITY_BANNER_LIST"
+// ------------------------------------------------------------
+message GetActivityBannerListRequest {}
+
+message GetActivityBannerListResponse {
+  repeated ActivityItem list = 1;
+}
+
+// ------------------------------------------------------------
+// GET_REFERRAL_ACTIVITY_LINK —— 获取邀请活动 H5 基础 URL（需登录，无入参）
+//   ACTION:  "GET_REFERRAL_ACTIVITY_LINK"
+// ------------------------------------------------------------
+message GetReferralActivityLinkRequest {}
+
+message GetReferralActivityLinkResponse {
+  string h5_url = 1;
+}
+
+// ============================================================
+// 签到活动（App 内 WS 直接调用，无需 H5 code/token）
+// ============================================================
+
+// SIGN_ACTIVITY_INFO —— 签到活动详情（需登录，无入参）
+message GetSignActivityInfoRequest {}
+
+message SignStageRewardConfig {
+  int32  continuous_days = 1;
+  string reward          = 2;
+  string turnover        = 3;
+}
+
+message SignDailyRewardEntry {
+  string reward         = 1;
+  repeated string dates = 2;
+}
+
+message SignActivityConfig {
+  string daily_reward                        = 1;
+  repeated SignDailyRewardEntry daily_rewards = 2;
+  string sign_turnover                       = 3;
+  int32  stage_reward_expire_days            = 4;
+  repeated SignStageRewardConfig stage_rewards = 5;
+}
+
+message SignActivitySignRecord {
+  string date              = 1;
+  bool   signed            = 2;
+  string reward            = 3;
+  string description       = 4;
+  string required_turnover = 5;
+  string valid_turnover    = 6;
+}
+
+message SignActivityStageRewardInfo {
+  int32  continuous_days   = 1;
+  string rewards           = 2;
+  string streak_start_date = 3;
+  bool   claim_flag        = 4;
+  bool   expired_flag      = 5;
+  string trans_sn          = 6;
+  string expire_time       = 7;
+}
+
+message SignMemberActivityInfo {
+  string today                      = 1;
+  bool   signed_today               = 2;
+  int32  continuous_days            = 3;
+  string current_turnover           = 4;
+  string cumulative_turnover        = 5;
+  int32  next_stage_need_days       = 6;
+  string next_stage_rewards         = 7;
+  string pending_stage_reward_total = 8;
+  repeated SignActivityStageRewardInfo stage_rewards_info = 9;
+  repeated SignActivitySignRecord sign_records            = 10;
+  repeated SignActivitySignRecord future_sign_records     = 11;
+}
+
+message GetSignActivityInfoResponse {
+  ActivityItem             activity_info        = 1;
+  SignActivityConfig       activity_config      = 2;
+  SignMemberActivityInfo   member_activity_info = 3;
+}
+
+// SIGN_ACTIVITY_SIGN —— 每日签到（需登录，无入参）
+message SignActivitySignRequest {}
+
+message SignActivitySignResponse {}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+message ActivityRequest {
+  oneof body {
+    GetActivityListRequest         get_activity_list          = 1; // ACTION: ACTIVITY_LIST
+    GetSignActivityInfoRequest     sign_activity_info         = 3; // ACTION: SIGN_ACTIVITY_INFO
+    SignActivitySignRequest        sign_activity_sign         = 4; // ACTION: SIGN_ACTIVITY_SIGN
+    GetActivityBannerListRequest   get_activity_banner_list   = 5; // ACTION: ACTIVITY_BANNER_LIST
+    GetReferralActivityLinkRequest get_referral_activity_link = 6; // ACTION: GET_REFERRAL_ACTIVITY_LINK
+  }
+}
+
+message ActivityResponse {
+  oneof body {
+    GetActivityListResponse         get_activity_list          = 1; // ACTION: ACTIVITY_LIST
+    GetSignActivityInfoResponse     sign_activity_info         = 3; // ACTION: SIGN_ACTIVITY_INFO
+    SignActivitySignResponse        sign_activity_sign         = 4; // ACTION: SIGN_ACTIVITY_SIGN
+    GetActivityBannerListResponse   get_activity_banner_list   = 5; // ACTION: ACTIVITY_BANNER_LIST
+    GetReferralActivityLinkResponse get_referral_activity_link = 6; // ACTION: GET_REFERRAL_ACTIVITY_LINK
+  }
+}

@@ -56,7 +56,7 @@ const bulletItems = [
     display: flex;
     flex-direction: column;
     background-color: #000000;
-    height: 100vh;
+    height: 100%;
 }
 
 .SimpleCarousel-section {

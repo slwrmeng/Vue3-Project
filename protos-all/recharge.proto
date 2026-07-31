@@ -1,0 +1,116 @@
+syntax = "proto3";
+
+package slot.recharge;
+
+option java_package = "com.block.slot.proto.recharge";
+option java_multiple_files = true;
+
+// ============================================================
+// 充值模块（Recharge）
+// ------------------------------------------------------------
+// Envelope.module = RechargeRequest，需登录（用于回填 Payer 默认值）。
+// ============================================================
+
+// ------------------------------------------------------------
+// RECHARGE_CHANNEL_LIST —— 可用充值总渠道列表
+//   ACTION:  "RECHARGE_CHANNEL_LIST"
+//   Request: RechargeRequest.channel_list  = RechargeChannelListRequest
+//   Response:RechargeResponse.channel_list = RechargeChannelListResponse
+//   说明：按 RechargeChannelGroup 分组返回；组内为 Channel，每个 Channel 下挂已启用的 Method（不暴露 Provider）。
+//   group_code：NORMAL_ACCOUNT（普通账户）/ CRYPTO（数字货币）
+// ------------------------------------------------------------
+message RechargeChannelListRequest {}
+
+// Payer 表单字段（field 为统一字段名，如 first_name / last_name / email / phone）
+message RechargePayerField {
+  string field = 1;
+  string default_value = 2;
+}
+
+message RechargeMethod {
+  string method_code = 1;
+  string method_name = 2;
+  string network = 3;
+  // 最小充值金额（四位小数字符串，与 channel currency 一致）
+  string min_amount = 4;
+}
+
+message RechargeChannelItem {
+  // 总渠道 code，如 USDT / CASH_APP
+  string channel_code = 1;
+  // 总渠道展示名
+  string channel_name = 2;
+  // 资产币种
+  string currency = 3;
+  // 是否需要填写 Payer 信息（Channel 级）
+  bool payer_required = 4;
+  // Payer 字段及默认值（有则回显，无则 default_value 为空）
+  repeated RechargePayerField payer_fields = 5;
+  // 该资产下已启用的支付方式列表
+  repeated RechargeMethod methods = 6;
+  // 是否开启充值加赠
+  bool bonus_enabled = 7;
+  // 加赠比例（%），如 "0.5" 表示 0.5%；未开启时为空
+  string bonus_ratio = 8;
+  // 1 单位资产兑 USD 汇率（两位小数字符串；USDT/USDC=1，BTC/ETH=实时行情；非加密渠道为空）
+  string exchange_rate = 9;
+  // 是否推荐渠道（来自 commonConfig recharge.channel.extra.config）
+  bool recommended = 10;
+  // methods 区域展示标签（如加密协议 / BTC网络 / 充值渠道）
+  string methods_label = 11;
+}
+
+message RechargeChannelGroupItem {
+  // RechargeChannelGroup.code
+  string group_code = 1;
+  // 分组展示名
+  string group_name = 2;
+  repeated RechargeChannelItem channels = 3;
+}
+
+message RechargeChannelListResponse {
+  repeated RechargeChannelGroupItem groups = 1;
+}
+
+// ------------------------------------------------------------
+// RECHARGE_APPLY —— 申请充值
+//   ACTION:  "RECHARGE_APPLY"
+//   Request: RechargeRequest.apply  = RechargeApplyRequest
+//   payer_json 为 JSON 字符串（字段如 first_name / last_name / email / phone）。
+//   Response:RechargeResponse.apply = RechargeApplyResponse
+//   说明：按 method_code 解析 Provider 并路由到对应三方实现；返回 type + content
+//         type=url 时 content 为支付链接；type=address 时 content 为充值地址。
+// ------------------------------------------------------------
+message RechargeApplyRequest {
+  // 支付方式 code，如 CASH_APP / USDT_TRON
+  string method_code = 1;
+  // 充值金额（美元等，两位小数字符串）
+  string amount = 2;
+  // Payer JSON，如 {"first_name":"John","last_name":"Doe","email":"a@b.com","phone":"123"}
+  string payer_json = 3;
+}
+
+message RechargeApplyResponse {
+  // 支付指引类型：url | address
+  string type = 1;
+  // type=url 时为支付链接；type=address 时为链上充值地址
+  string content = 2;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+message RechargeRequest {
+  oneof body {
+    RechargeChannelListRequest channel_list = 1; // ACTION: RECHARGE_CHANNEL_LIST
+    RechargeApplyRequest apply = 2;              // ACTION: RECHARGE_APPLY
+  }
+}
+
+message RechargeResponse {
+  oneof body {
+    RechargeChannelListResponse channel_list = 1; // ACTION: RECHARGE_CHANNEL_LIST
+    RechargeApplyResponse apply = 2;              // ACTION: RECHARGE_APPLY
+  }
+}

@@ -23,7 +23,7 @@ import { ref, onMounted, onUnmounted } from 'vue'
 const props = defineProps({
     images: { type: Array, required: true },
     initialSlide: { type: Number, default: 0 },
-    autoplayDelay: { type: Number, default: 10000 },
+    autoplayDelay: { type: Number, default: 100000 },
 })
 
 const activeIndex = ref(props.initialSlide)
@@ -108,9 +108,9 @@ function getSlideStyle(i) {
     const effective = offset + dragOffset.value
 
     const rotateY = effective * 50
-    const translateX = effective * 90
+    const translateX = effective * 78
     const translateZ = -Math.abs(effective) * 150
-    const scale = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.25)
+    const scale = offset === 0 ? 1 : Math.max(0.55, 1 - Math.abs(offset) * 0.35)
     const zIndex = -Math.abs(offset)
     const opacity = Math.abs(offset) > 2 ? 0 : 1
 
@@ -131,7 +131,7 @@ function getSlideStyle(i) {
 .coverflow {
     position: relative;
     width: 100%;
-    height: 300px;
+    height: 290px;
     perspective: 1200px;
     perspective-origin: 50% 50%;
     cursor: grab;
@@ -147,8 +147,8 @@ function getSlideStyle(i) {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: 200px;
-    height: 300px;
+    width: 224px;
+    // height: 300px;
     transform-style: preserve-3d;
     transition:
         transform 0.7s cubic-bezier(0.25, 0.46, 0.45, 0.94),

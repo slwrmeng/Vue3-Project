@@ -9,6 +9,16 @@ const router = createRouter({
             name: 'home',
             component: Home,
         },
+        {
+            path: '/member',
+            name: 'member',
+            component: () => import('../views/Member.vue'),
+        },
+        {
+            path: '/ws-demo',
+            name: 'ws-demo',
+            component: () => import('../views/WsDemo.vue'),
+        },
     ],
 })
 

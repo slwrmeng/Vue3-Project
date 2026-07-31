@@ -1,0 +1,303 @@
+syntax = "proto3";
+
+package slot.auth;
+
+option java_package = "com.block.slot.proto.auth";
+option java_multiple_files = true;
+
+// ============================================================
+// 鉴权 / 注册 模块（Auth）
+// ------------------------------------------------------------
+// 通信协议: 所有请求都通过 Envelope 包装：
+//   Envelope.action = 下方注释中的 ACTION 字符串（与 WsActionEnum 对应）
+//   Envelope.module = AuthRequest（在 oneof body 中选择对应字段）
+// 服务端响应通过 Response.module = AuthResponse 返回。
+//
+// 鉴权特性: 该模块大部分接口为「匿名可用」（@WsAnonymous），登录前即可调用。
+// ============================================================
+
+message LoginResponse {
+  // 会员编号（系统内唯一标识，登录后所有业务消息都依赖此 ID）
+  string member_no = 1;
+  // 昵称
+  string nickname = 2;
+  // 国家区号（如 "+86"）
+  string phone_code = 3;
+  // 手机号
+  string phone_number = 4;
+  // 邮箱
+  string email = 5;
+  // 登录 token，前端缓存，下次握手或调用 TOKEN_LOGIN 时使用
+  string token = 6;
+  // token 过期时间戳（毫秒）
+  int64 token_expire_time = 7;
+  // VIP 等级
+  int32 vip_level = 8;
+  // 账户余额（如 "100.00"）
+  string balance = 9;
+  // 头像 URL（未设置时为空字符串）
+  string avatar_url = 10;
+  // 性别: 0-未知 / 1-男 / 2-女
+  int32 gender = 11;
+  // 是否需要断线重连（登录前用户正在上机中）
+  bool need_reconnect = 12;
+  // 是否为游客会话（纯 WS session，无 token、无 DB 会员）
+  bool is_guest = 13;
+
+}
+
+// ------------------------------------------------------------
+// GUEST_LOGIN —— 游客登录（纯会话，无 token、不落库）
+//   ACTION:  "GUEST_LOGIN"
+//   Request: AuthRequest.guest_login  = GuestLoginRequest
+//   Response:AuthResponse.login       = LoginResponse（is_guest=true，无 token）
+//   鉴权:    匿名；已正式登录的会话不可再调用
+// ------------------------------------------------------------
+message GuestLoginRequest {}
+
+// ------------------------------------------------------------
+// PHONE_LOGIN —— 手机号验证码登录
+//   ACTION:  "PHONE_LOGIN"
+//   Request: AuthRequest.phone_login  = PhoneLoginRequest
+//   Response:AuthResponse.login       = LoginResponse
+//   鉴权:    匿名
+//   流程:    滑块验证(/captcha/get+check) -> CAPTCHA_VERIFY -> SEND_CODE(biz_type=PHONE_LOGIN, channel=SMS)
+//            -> PHONE_LOGIN(直接传 code，无需 VERIFY_CODE / verify_token)
+// ------------------------------------------------------------
+message PhoneLoginRequest {
+  // 国家区号（如 "+86"）
+  string phone_code = 1;
+  // 手机号
+  string phone_number = 2;
+  // SEND_CODE 收到的验证码
+  string code = 3;
+}
+
+// ------------------------------------------------------------
+// EMAIL_LOGIN —— 邮箱验证码登录
+//   ACTION:  "EMAIL_LOGIN"
+//   Request: AuthRequest.email_login  = EmailLoginRequest
+//   Response:AuthResponse.login       = LoginResponse
+//   鉴权:    匿名
+//   流程:    滑块验证(/captcha/get+check) -> CAPTCHA_VERIFY -> SEND_CODE(biz_type=EMAIL_LOGIN, channel=EMAIL)
+//            -> EMAIL_LOGIN(直接传 code，无需 VERIFY_CODE / verify_token)
+// ------------------------------------------------------------
+message EmailLoginRequest {
+  // 邮箱地址
+  string email = 1;
+  // SEND_CODE 收到的验证码
+  string code = 2;
+}
+
+// ------------------------------------------------------------
+// TOKEN_LOGIN —— 通过已有 token 进行快速登录
+//   ACTION:  "TOKEN_LOGIN"
+//   Request: AuthRequest.token_login   = TokenLoginRequest
+//   Response:AuthResponse.token_login  = TokenLoginResponse
+//   鉴权:    匿名
+//   用途:    WS 握手时不便携带 token 的场景（如浏览器原生 WebSocket
+//            不支持自定义 header），连接建立后由前端补发该消息完成登录绑定。
+// ------------------------------------------------------------
+message TokenLoginRequest {
+  // 之前 PHONE_LOGIN / EMAIL_LOGIN / REGISTER 返回的 token
+  string token = 1;
+}
+
+
+// ------------------------------------------------------------
+// CAPTCHA_VERIFY —— AJ-Captcha 滑块人机验证（前置步骤，返回 captchaToken）
+//   ACTION:  "CAPTCHA_VERIFY"
+//   Request: AuthRequest.captcha_verify  = CaptchaVerifyRequest
+//   Response:AuthResponse.captcha_verify = CaptchaVerifyResponse
+//   鉴权:    匿名
+//   流程:    客户端完成滑块后调用本接口 → 服务端二次验证 → 下发短期 captchaToken
+//            → 客户端携带 captchaToken 调用 SEND_CODE
+// ------------------------------------------------------------
+message CaptchaVerifyRequest {
+  // AJ-Captcha verify.js 滑块成功后返回的 captchaVerification
+  string captcha_verification = 1;
+
+  // ── 接收者信息（与后续 SEND_CODE 保持一致，token 将与接收者绑定）──
+  // 渠道: SMS | EMAIL
+  string channel      = 2;
+  // SMS 渠道专用
+  string phone_code   = 3;
+  string phone_number = 4;
+  // EMAIL 渠道专用
+  string email        = 5;
+}
+
+message CaptchaVerifyResponse {
+  // 人机验证通过后颁发的短期凭证，有效期 15 分钟；每次验证签发新 token，旧 token 未过期仍可用
+  string captcha_token = 1;
+}
+
+// ------------------------------------------------------------
+// GEETEST_INIT —— 极验初始化（保留备用，当前默认使用 AJ-Captcha）
+//   ACTION:  "GEETEST_INIT"
+//   Request: AuthRequest.geetest_init   = GeeTestInitRequest
+//   Response:AuthResponse.geetest_init  = GeeTestInitResponse
+//   鉴权:    匿名
+// ------------------------------------------------------------
+message GeeTestInitRequest {}
+
+message GeeTestInitResponse {
+  // 极验 captcha_id，前端用于拉起验证码组件
+  string captcha_id = 1;
+}
+
+// ------------------------------------------------------------
+// GEETEST_VERIFY —— 极验人机验证（保留备用）
+//   ACTION:  "GEETEST_VERIFY"
+//   Request: AuthRequest.geetest_verify  = GeeTestVerifyRequest
+//   Response:AuthResponse.geetest_verify = GeeTestVerifyResponse
+//   鉴权:    匿名
+// ------------------------------------------------------------
+message GeeTestVerifyRequest {
+  string lot_number     = 1;
+  string captcha_output = 2;
+  string pass_token     = 3;
+  string gen_time       = 4;
+  string channel      = 5;
+  string phone_code   = 6;
+  string phone_number = 7;
+  string email        = 8;
+}
+
+message GeeTestVerifyResponse {
+  string captcha_token = 1;
+}
+
+// ------------------------------------------------------------
+// SEND_CODE —— 发送验证码（短信 / 邮件统一入口）
+//   ACTION:  "SEND_CODE"
+//   Request: AuthRequest.send_code = SendCodeRequest
+//   Response:无业务体（仅 Response.code / Response.message）
+//   鉴权:    匿名
+//   渠道:    channel = "SMS"   -> 填 phone_code + phone_number
+//            channel = "EMAIL" -> 填 email
+//   前置:    需先调用 CAPTCHA_VERIFY 或 GEETEST_VERIFY 获取 captcha_token
+// ------------------------------------------------------------
+message SendCodeRequest {
+  // 渠道: SMS | EMAIL
+  string channel = 1;
+  // 业务类型: REGISTER / PHONE_LOGIN / EMAIL_LOGIN / BIND_EMAIL / BIND_PHONE / WITHDRAW / FUND_PASSWORD ...
+  string biz_type = 2;
+
+  // ── SMS 渠道专用 ──────────────────────────────────────────
+  // 国家区号（如 "86"）
+  string phone_code = 3;
+  // 手机号
+  string phone_number = 4;
+
+  // ── EMAIL 渠道专用 ────────────────────────────────────────
+  // 邮箱地址
+  string email = 5;
+
+  // ── 人机验证凭证（由 CAPTCHA_VERIFY / GEETEST_VERIFY 返回，15 分钟有效）──
+  string captcha_token = 6;
+}
+
+// ------------------------------------------------------------
+// VERIFY_CODE —— 验证验证码（短信 / 邮件统一入口）
+//   ACTION:  "VERIFY_CODE"
+//   Request: AuthRequest.verify_code   = VerifyCodeRequest
+//   Response:AuthResponse.verify_code  = VerifyCodeResponse
+//   鉴权:    匿名或登录态（由 biz_type 决定，如 BIND_EMAIL / BIND_PHONE / WITHDRAW 需登录）
+//   渠道:    channel = "SMS"   -> 填 phone_code + phone_number
+//            channel = "EMAIL" -> 填 email
+//   用途:    换取 verify_token，供 BIND_EMAIL / BIND_PHONE / WITHDRAW 等后续接口使用
+//   说明:    REGISTER / PHONE_LOGIN / EMAIL_LOGIN 请直接在各登录/注册接口传 code，
+//            无需先调 VERIFY_CODE
+// ------------------------------------------------------------
+message VerifyCodeRequest {
+  // 渠道: SMS | EMAIL
+  string channel = 1;
+  // 业务类型: BIND_EMAIL / BIND_PHONE / WITHDRAW / WITHDRAW_ADDRESS ...
+  string biz_type = 2;
+  // 收到的验证码
+  string code = 3;
+
+  // ── SMS 渠道专用 ──────────────────────────────────────────
+  // 国家区号（如 "86"）
+  string phone_code = 4;
+  // 手机号
+  string phone_number = 5;
+
+  // ── EMAIL 渠道专用 ────────────────────────────────────────
+  // 邮箱地址
+  string email = 6;
+}
+
+message VerifyCodeResponse {
+  // 验证通过后下发的临时凭证（短时效），BIND_EMAIL / BIND_PHONE / WITHDRAW 等接口需回传
+  string verify_token = 1;
+}
+
+
+// ------------------------------------------------------------
+// REGISTER —— 用户注册
+//   ACTION:  "REGISTER"
+//   Request: AuthRequest.register   = RegisterRequest
+//   Response:AuthResponse.login     = LoginResponse（复用登录响应，注册成功即为登录态）
+//   鉴权:    匿名
+//   流程:    滑块验证 -> CAPTCHA_VERIFY -> SEND_CODE(biz_type=REGISTER, channel=SMS/EMAIL)
+//            -> REGISTER(直接传 code，无需 VERIFY_CODE / verify_token)
+// ------------------------------------------------------------
+message RegisterRequest {
+
+  // 注册类型: PHONE / EMAIL
+  string register_type = 1;
+  // 国家区号 +86
+  string phone_code = 2;
+  // 手机号
+  string phone_number = 3;
+  // 邮箱地址
+  string email = 4;
+  // SEND_CODE 收到的验证码
+  string code = 5;
+  // 邀请码（可选）
+  string referral_code = 6;
+  // 性别: 0-未知 / 1-男 / 2-女
+  int32 gender = 7;
+  // 生日（yyyy-MM-dd）
+  string birthday = 8;
+  // 昵称（必填，1~64 字符）
+  string nickname = 9;
+}
+
+
+
+// 模块聚合
+// ============================================================
+
+// 鉴权模块请求体（Envelope.module = auth）
+message AuthRequest {
+  oneof body {
+    RegisterRequest        register         = 1;  // ACTION: REGISTER
+    SendCodeRequest        send_code        = 2;  // ACTION: SEND_CODE
+    VerifyCodeRequest      verify_code      = 3;  // ACTION: VERIFY_CODE
+    GeeTestInitRequest     geetest_init     = 4;  // ACTION: GEETEST_INIT（保留）
+    CaptchaVerifyRequest   captcha_verify   = 5;  // ACTION: CAPTCHA_VERIFY（当前默认）
+    TokenLoginRequest      token_login      = 6;  // ACTION: TOKEN_LOGIN
+    PhoneLoginRequest      phone_login      = 7;  // ACTION: PHONE_LOGIN
+    EmailLoginRequest      email_login      = 8;  // ACTION: EMAIL_LOGIN
+    GuestLoginRequest      guest_login      = 9;  // ACTION: GUEST_LOGIN
+    GeeTestVerifyRequest   geetest_verify   = 10; // ACTION: GEETEST_VERIFY（保留）
+  }
+}
+
+// 鉴权模块响应体（Response.module = auth）
+//
+// 说明：
+//   - PHONE_LOGIN / EMAIL_LOGIN / REGISTER / TOKEN_LOGIN / GUEST_LOGIN 成功后都复用 login 字段返回登录态。
+//   - SEND_CODE 无业务响应体，只看 Response.code。
+message AuthResponse {
+  oneof body {
+    LoginResponse           login            = 1;  // ACTION: PHONE_LOGIN / EMAIL_LOGIN / REGISTER / TOKEN_LOGIN
+    VerifyCodeResponse      verify_code      = 2;  // ACTION: VERIFY_CODE
+    GeeTestInitResponse     geetest_init     = 3;  // ACTION: GEETEST_INIT
+    CaptchaVerifyResponse   captcha_verify   = 4; // ACTION: CAPTCHA_VERIFY
+    GeeTestVerifyResponse   geetest_verify   = 5; // ACTION: GEETEST_VERIFY
+  }
+}

@@ -1,0 +1,84 @@
+syntax = "proto3";
+
+package slot.pubsub;
+
+option java_package = "com.block.slot.proto.pubsub";
+option java_multiple_files = true;
+
+// ============================================================
+// 心跳 / 订阅 / 推送通道控制模块（PubSub）
+// ------------------------------------------------------------
+// Envelope.module = PubsubRequest，本模块负责：
+//   - 客户端心跳保活（PING）
+//   - 订阅 / 取消订阅服务端主动推送的 topic（机器更新、jackpot、观战…）
+// 接口均为「匿名可用」（连接级即可使用）。
+// ============================================================
+
+// ------------------------------------------------------------
+// PING —— 心跳，无 body
+//   ACTION:  "PING"
+//   Request: PubsubRequest.ping  = PingRequest
+//   Response:PubsubResponse.pong = PongResponse
+// ------------------------------------------------------------
+message PingRequest {}
+message PongResponse {}
+
+// ------------------------------------------------------------
+// SUBSCRIBE —— 订阅 topic
+//   ACTION:  "SUBSCRIBE"
+//   Request: PubsubRequest.subscribe   = SubscribeRequest
+//   Response:PubsubResponse.subscribe  = SubscribeResponse
+//   备注:    后续服务端会通过 PushMessage 向本连接推送 topic 上的事件。
+// ------------------------------------------------------------
+message SubscribeRequest {
+  // 待订阅的 topic 列表
+  // 例: "machine:M001"  —— 单机更新
+  //     "hall:room:001" —— 大厅 / 房间内全机更新
+  //     "user:M00001"   —— 用户专属推送
+  repeated string topics = 1;
+}
+
+// ------------------------------------------------------------
+// UNSUBSCRIBE —— 取消订阅 topic
+//   ACTION:  "UNSUBSCRIBE"
+//   Request: PubsubRequest.unsubscribe = UnsubscribeRequest
+//   Response:PubsubResponse.subscribe  = SubscribeResponse（共用响应）
+// ------------------------------------------------------------
+message UnsubscribeRequest {
+  // 待取消订阅的 topic 列表
+  repeated string topics = 1;
+}
+
+// SUBSCRIBE / UNSUBSCRIBE 共用响应
+message SubscribeResponse {
+  // 已成功（取消）订阅的 topic
+  repeated string accepted = 1;
+  // 被拒绝的 topic（无权限 / 不存在）
+  repeated string rejected = 2;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// PubSub 模块请求体（Envelope.module = pubsub）
+//
+// ACTION ↔ oneof 字段：
+//   "PING"        -> ping
+//   "SUBSCRIBE"   -> subscribe
+//   "UNSUBSCRIBE" -> unsubscribe
+message PubsubRequest {
+  oneof body {
+    PingRequest        ping        = 1; // ACTION: PING
+    SubscribeRequest   subscribe   = 2; // ACTION: SUBSCRIBE
+    UnsubscribeRequest unsubscribe = 3; // ACTION: UNSUBSCRIBE
+  }
+}
+
+// PubSub 模块响应体（Response.module = pubsub）
+message PubsubResponse {
+  oneof body {
+    PongResponse      pong      = 1; // ACTION: PING
+    SubscribeResponse subscribe = 2; // ACTION: SUBSCRIBE / UNSUBSCRIBE
+  }
+}

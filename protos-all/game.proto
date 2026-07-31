@@ -1,0 +1,139 @@
+syntax = "proto3";
+
+package slot.game;
+
+option java_package = "com.block.slot.proto.game";
+option java_multiple_files = true;
+
+// ============================================================
+// 游戏大厅模块（Game）
+// ------------------------------------------------------------
+// Envelope.module = GameRequest，本模块包含大厅、房间等游戏内数据。
+// 首页展示数据（游戏列表、Banner、Jackpot记录、排行榜）已移至 home 模块。
+//
+// 注意: 实际的上机/旋转/下机等动作位于 goldencentury 模块。
+// ============================================================
+
+// ------------------------------------------------------------
+// HALL_INFO —— 单一类型大厅信息（普通厅 / VIP厅 / 高额厅）
+//   ACTION:  "HALL_INFO"
+//   Request: GameRequest.hall_info  = HallInfoRequest
+//   Response:GameResponse.hall_info = HallInfo
+// ------------------------------------------------------------
+message HallInfoRequest {
+  // 游戏类型（如 GOLDEN_CENTURY 等，未来扩展时使用）
+  string game_type = 1;
+  // 大厅类型: NORMAL / VIP / HIGH_ROLLER
+  string room_type = 2;
+}
+
+message HallRoom {
+  // 大厅类型 NORMAL / VIP / HIGH_ROLLER
+  string room_type = 1;
+  // 房间编号
+  string room_code = 2;
+  // 房间名称
+  string room_name = 3;
+  // 房间标题
+  string title = 4;
+}
+
+message HallInfo {
+  // 游戏类型（如 GOLDEN_CENTURY）
+  string game_type = 1;
+  // 大厅类型: NORMAL / VIP / HIGH_ROLLER
+  string game_room_type = 2;
+  // 房间列表
+  repeated HallRoom rooms = 3;
+  // 默认房间详情（第一个房间的完整信息，含机台列表、注金档位等）
+  RoomInfoResponse default_room_info = 4;
+  // MAJOR Jackpot 当前奖池
+  string major_jackpot = 5;
+}
+
+// ------------------------------------------------------------
+// HALL_INFO_ALL —— 全量大厅信息（返回各大厅类型列表）
+//   ACTION:  "HALL_INFO_ALL"
+//   Request: GameRequest.hall_info_all  = HallInfoAllRequest
+//   Response:GameResponse.hall_info_all = HallInfoListResponse
+// ------------------------------------------------------------
+message HallInfoAllRequest {
+  // 游戏类型（如 GOLDEN_CENTURY）；为空时服务端按默认游戏处理
+  string game_type = 1;
+}
+
+message HallInfoListResponse {
+  // 各大厅类型对应的 HallInfo 列表
+  repeated HallInfo list = 1;
+}
+
+
+// ------------------------------------------------------------
+// ROOM_INFO —— 单个房间内机台列表
+//   ACTION:  "ROOM_INFO"
+//   Request: GameRequest.room_info  = RoomInfoRequest
+//   Response:GameResponse.room_info = RoomInfoResponse
+// ------------------------------------------------------------
+message RoomInfoRequest {
+  // 房间编号
+  string room_code = 1;
+}
+
+message GameMachine {
+  // 机台编号
+  string machine_code = 1;
+  // 机台名称
+  string machine_name = 2;
+  // 使用状态: ONLINE-在机中 / OFFLINE-已下机
+  string usage_status = 3;
+  // 机台状态: A-可用 / D-不可用
+  string status = 4;
+  // 当前使用者用户名（脱敏）
+  string current_user = 5;
+  // 当前使用者头像 URL
+  string current_user_avatar_url = 6;
+}
+
+message RoomInfoResponse {
+  // 房间编号
+  string room_code = 1;
+  // 房间名称
+  string room_name = 2;
+  // 房间标题
+  string title = 3;
+  // 总机台数
+  int32 total_machine_count = 5;
+  // 已被占用的机台数
+  int32 used_machine_count = 6;
+  // 该房间支持的注金档位列表
+  repeated string bet_info = 7;
+  // 机台列表
+  repeated GameMachine merchants = 8;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 游戏模块请求体（Envelope.module = game）
+//
+// ACTION ↔ oneof 字段：
+//   "HALL_INFO"  -> hall_info
+//   "HALL_INFO_ALL" -> hall_info_all
+//   "ROOM_INFO"  -> room_info
+message GameRequest {
+  oneof body {
+    HallInfoRequest  hall_info  = 1; // ACTION: HALL_INFO
+    RoomInfoRequest  room_info  = 2; // ACTION: ROOM_INFO
+    HallInfoAllRequest hall_info_all = 3; // ACTION: HALL_INFO_ALL
+  }
+}
+
+// 游戏模块响应体（Response.module = game）
+message GameResponse {
+  oneof body {
+    HallInfo         hall_info = 1; // ACTION: HALL_INFO
+    RoomInfoResponse room_info = 2; // ACTION: ROOM_INFO
+    HallInfoListResponse hall_info_all = 3; // ACTION: HALL_INFO_ALL
+  }
+}

@@ -1,0 +1,188 @@
+syntax = "proto3";
+
+package slot.common;
+
+option java_package = "com.block.slot.proto.common";
+option java_multiple_files = true;
+
+import "auth.proto";
+import "user.proto";
+import "game.proto";
+import "home.proto";
+import "goldencentury.proto";
+import "pubsub.proto";
+import "vip.proto";
+import "withdraw.proto";
+import "trans.proto";
+import "push.proto";
+import "wallet.proto";
+import "referral.proto";
+import "activity.proto";
+import "recharge.proto";
+
+// ============================================================
+// 通信协议总封装（Envelope / Response / PushMessage）
+// ------------------------------------------------------------
+// 三种消息形态：
+//   1. Envelope     —— 客户端 → 服务端 业务请求
+//   2. Response     —— 服务端 → 客户端 业务响应（与 Envelope 通过 request_id 一一对应）
+//   3. PushMessage  —— 服务端 → 客户端 主动推送（无 request_id）
+//
+// 协议路由：
+//   - Envelope.action  ↔ WsActionEnum.code，用于路由到具体 Handler、限流、日志、幂等。
+//   - Envelope.module  通过 oneof 选定模块（auth / user / game / golden_century / vip /
+//                      withdraw / trans / pubsub），每个模块内部再用 oneof 选业务消息。
+//   - PushMessage.event ↔ WsEventEnum.code（MACHINE_UPDATE / WATCH_UPDATE / BROADCAST）。
+//
+// 鉴权策略：
+//   - 不再做消息级签名 / token 校验。
+//   - 连接级：WS 握手阶段通过 query/cookie 携带 token 完成身份校验，
+//     登录后由 WsHandler.bindUser 将 memberNo 绑定到 WebSocketSession。
+//   - 业务消息级：仅区分 "登录前 (anonymous) / 登录后 (authenticated)"，
+//     由 @WsAnonymous 注解 + Session 状态判定。
+// ============================================================
+
+/**
+ * Client -> Server 业务请求信封
+ *
+ * 一次编码：oneof 直接嵌入业务 message，无需二次序列化。
+ *
+ * 示例（伪代码）：
+ *   Envelope.newBuilder()
+ *     .setAction("LOGIN")
+ *     .setRequestId(uuid())
+ *     .setSchemaVersion(1)
+ *     .setAuth(AuthRequest.newBuilder()
+ *         .setLogin(LoginRequest.newBuilder()
+ *             .setUsername("u").setPassword("p")))
+ *     .build();
+ */
+message Envelope {
+  // 操作动作（与 WsActionEnum.code 一致），用于日志、限流、幂等 key、路由
+  string action = 1;
+
+  // 请求唯一 ID（建议 UUID），服务端原样回填到 Response.request_id
+  string request_id = 2;
+
+  // 协议版本号，便于后续兼容
+  int32 schema_version = 3;
+
+  // 业务 body —— 模块层 oneof（每个模块内部自己再做一层 oneof）
+  //
+  // module 字段与典型 ACTION 对照：
+  //   pubsub          : PING / SUBSCRIBE / UNSUBSCRIBE
+  //   auth            : LOGIN / TOKEN_LOGIN / REGISTER / SEND_CODE / CAPTCHA_VERIFY
+  //   user            : GET_USER_INFO / BIND_EMAIL / BIND_PHONE / SET_*
+  //   referral        : REFERRAL_MY_STATS
+  //   home            : GAME_LIST / GET_BANNER_LIST / JACKPOT_LATEST / GAME_BONUS_RANKING / GET_JUMP_URL
+  //   game            : HALL_INFO / ROOM_INFO
+  //   golden_century  : MACHINE_LOGIN / MACHINE_LOGOUT / SPIN / SET_BET / SET_LINES / SET_MULTIPLIER
+   //   vip             : VIP_INFO / VIP_LEVEL_LIST / VIP_CLAIM_BONUS / VIP_REBATE_INFO / VIP_REBATE_LIST / VIP_REBATE_CLAIM / VIP_REBATE_CLAIM_ALL / INVITE_REBATE_LIST
+  //   withdraw        : WITHDRAW_CHANNEL_LIST / WITHDRAW_PAYPAL_PAYEE_* / WITHDRAW_CASH_APP_PAYEE_* / WITHDRAW_APPLY / WITHDRAW_INFO
+  //   trans           : TRANSACTION_QUERY
+   //   wallet          : GET_WALLET_BALANCE / DEPOSIT_RECORDS / WITHDRAW_RECORDS
+   //                     DIAMOND_EXCHANGE / DIAMOND_EXCHANGE_RATE / DIAMOND_EXCHANGE_RECORDS
+   //                     WELFARE_RECORDS
+   //   activity        : ACTIVITY_LIST / ACTIVITY_BANNER_LIST / GET_REFERRAL_ACTIVITY_LINK / SIGN_ACTIVITY_INFO / SIGN_ACTIVITY_SIGN / GET_ACTIVITY_DETAIL
+   //   recharge        : RECHARGE_CHANNEL_LIST / RECHARGE_APPLY
+  oneof module {
+    slot.pubsub.PubsubRequest                 pubsub          = 10;
+    slot.auth.AuthRequest                     auth            = 11;
+    slot.user.UserRequest                     user            = 12;
+    slot.game.GameRequest                     game            = 13;
+    slot.goldencentury.GoldenCenturyRequest   golden_century  = 14;
+    slot.vip.VipRequest                       vip             = 15;
+    slot.withdraw.WithdrawRequest             withdraw        = 16;
+    slot.trans.TransRequest                   trans           = 17;
+    slot.home.HomeRequest                     home            = 18;
+    slot.wallet.WalletRequest                 wallet          = 19;
+    slot.referral.ReferralRequest             referral        = 20;
+    slot.activity.ActivityRequest             activity        = 21;
+    slot.recharge.RechargeRequest             recharge        = 22;
+  }
+}
+
+/**
+ * Server -> Client 业务响应（与 Envelope 一对一对应）
+ *
+ * 错误处理：
+ *   - code = 200          表示成功，module 一般会带业务响应体（除明确无响应体的接口）。
+ *   - code != 200         表示失败，message 为错误描述，module 通常不设置。
+ *
+ * action / request_id 与请求对应；前端可据此匹配回调。
+ */
+message Response {
+  // 与请求 Envelope.request_id 相同
+  string request_id = 1;
+  // 与请求 Envelope.action 相同
+  string action = 2;
+  // 200 = 成功，其他为业务/系统错误码
+  int32 code = 3;
+  // 错误描述（成功时一般为 "OK" 或为空）
+  string message = 4;
+  // 服务端时间戳（ms）
+  int64 timestamp = 5;
+
+  // 业务响应 —— 失败时通常不设置 module；ack/无业务体响应也可不设置
+  oneof module {
+    slot.pubsub.PubsubResponse                 pubsub          = 10;
+    slot.auth.AuthResponse                     auth            = 11;
+    slot.user.UserResponse                     user            = 12;
+    slot.game.GameResponse                     game            = 13;
+    slot.goldencentury.GoldenCenturyResponse   golden_century  = 14;
+    slot.vip.VipResponse                       vip             = 15;
+    slot.withdraw.WithdrawResponse             withdraw        = 16;
+    slot.trans.TransResponse                   trans           = 17;
+    slot.home.HomeResponse                     home            = 18;
+    slot.wallet.WalletResponse                wallet          = 19;
+    slot.referral.ReferralResponse            referral        = 20;
+    slot.activity.ActivityResponse            activity        = 21;
+    slot.recharge.RechargeResponse            recharge        = 22;
+  }
+}
+
+/**
+ * Server -> Client 主动推送（无 request_id）
+ *
+ * 用于 RabbitMQ 广播 + WebSocket 推送。
+ *
+ * 客户端需先通过 PubsubRequest.subscribe（ACTION=SUBSCRIBE）订阅 topic 才会收到。
+ *
+ * event 字段与 WsEventEnum 对应：
+ *   "MACHINE_UPDATE"      -> machine_update
+ *   "WATCH_LOGIN"         -> watch_login
+ *   "WATCH_LOGOUT"        -> watch_logout
+ *   "WATCH_SET_CHANGE"    -> watch_set_change
+ *   "WATCH_SPIN"          -> watch_spin
+ *   "BROADCAST"           -> broadcast
+ *   "MAJOR_JACKPOT_UPDATE"-> major_jackpot_update
+ *   "GRAND_JACKPOT_UPDATE"-> grand_jackpot_update
+ *   "AUTO_LOGOUT_WARNING" -> auto_logout_warning
+ *   "AUTO_LOGOUT_COMPLETED" -> auto_logout_completed
+ */
+message PushMessage {
+  // topic（如 "user:M00001" / "machine:M001" / "hall:room:001"）
+  string topic = 1;
+
+  // 事件类型，与 WsEventEnum.code 一致（MACHINE_UPDATE / WATCH_UPDATE / BROADCAST）
+  string event = 2;
+
+  // 服务端时间戳（ms）
+  int64 timestamp = 3;
+
+  // 推送内容
+  oneof body {
+    slot.push.MachineUpdate      machine_update      = 10; // EVENT: MACHINE_UPDATE       Topic: room:{room_code}
+    slot.push.WatchSetChange     watch_set_change    = 11; // EVENT: WATCH_SET_CHANGE
+    slot.push.WatchSpin          watch_spin          = 12; // EVENT: WATCH_SPIN
+    slot.push.Broadcast          broadcast           = 13; // EVENT: BROADCAST
+    slot.push.MajorJackpotUpdate major_jackpot_update = 14; // EVENT: MAJOR_JACKPOT_UPDATE  Topic: game:{game_type}
+    slot.push.GrandJackpotUpdate grand_jackpot_update = 15; // EVENT: GRAND_JACKPOT_UPDATE  Topic: game:{game_type}
+    slot.push.WatchLogin         watch_login         = 16; // EVENT: WATCH_LOGIN
+    slot.push.WatchLogout        watch_logout        = 17; // EVENT: WATCH_LOGOUT
+    slot.push.WatchDragonClose   watch_dragon_close  = 18; // EVENT: WATCH_DRAGON_CLOSE
+    slot.push.WatchChooseDragon  watch_choose_dragon = 19; // EVENT: WATCH_CHOOSE_DRAGON
+    slot.push.AutoLogoutWarning  auto_logout_warning  = 20; // EVENT: AUTO_LOGOUT_WARNING
+    slot.push.AutoLogoutCompleted auto_logout_completed = 21; // EVENT: AUTO_LOGOUT_COMPLETED
+  }
+}

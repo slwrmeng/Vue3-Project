@@ -9,8 +9,8 @@
                 >
                     <img :src="item.avatar || defaultAvatar" alt="" />
                     <div class="bullet-screen-text">
-                        <span>{{ item.name }}</span>
-                        <span>{{ item.time }}</span>
+                        <span class="name">{{ item.name }}</span>
+                        <span class="time">{{ item.time }}</span>
                     </div>
                     <div class="money">{{ item.amount }}</div>
                     <img :src="item.avatar || defaultAvatar" alt="" />
@@ -27,7 +27,7 @@ import defaultAvatar from '@/assets/carousel/group-2.png'
 const props = defineProps({
     items: { type: Array, required: true },
     rows: { type: Number, default: 2 },
-    speed: { type: Number, default: 20 },
+    speed: { type: Number, default: 30 },
     direction: {
         type: String,
         default: 'left',
@@ -54,20 +54,20 @@ function trackStyle(row) {
     display: flex;
     flex-direction: column;
     gap: 4px;
+    mask-image: linear-gradient(to right, transparent 0%, #000 30%, #000 70%, transparent 100%);
+    -webkit-mask-image: linear-gradient(
+        to right,
+        transparent 0%,
+        #000 30%,
+        #000 70%,
+        transparent 100%
+    );
 }
 
 .bullet-screen-row {
     width: 100%;
     overflow: hidden;
     white-space: nowrap;
-    mask-image: linear-gradient(to right, transparent 0%, #000 8%, #000 92%, transparent 100%);
-    -webkit-mask-image: linear-gradient(
-        to right,
-        transparent 0%,
-        #000 8%,
-        #000 92%,
-        transparent 100%
-    );
 }
 
 .bullet-screen-track {
@@ -96,14 +96,28 @@ function trackStyle(row) {
         display: flex;
         flex-direction: column;
         font-size: 12px;
-        transform: scale(0.833);
+        transform: scale(0.6);
         line-height: 12px;
-        color: #d3af37;
+        margin: 0 -10px;
+        width: 64px;
+        .name,
+        .time {
+            display: inline-block;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .name {
+            color: #bd9b2a;
+        }
+        .time {
+            color: #776318;
+        }
     }
     .money {
-        font-size: 16px;
+        font-size: 14px;
         font-weight: 500;
-        color: #d3af37;
+        color: #b9992f;
     }
 }
 

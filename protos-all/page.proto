@@ -1,0 +1,60 @@
+syntax = "proto3";
+
+package slot.page;
+
+option java_package = "com.block.slot.proto.page";
+option java_multiple_files = true;
+
+// ============================================================
+// 通用分页参数（供各模块复用）
+// ============================================================
+
+/**
+ * 排序参数（可选，嵌入 PageRequest）
+ * 示例：
+ *   PageRequest { page_num: 1, page_size: 10, sort: { field: "create_time", order: "DESC" } }
+ */
+message Sort {
+  // 排序字段名，例如 "create_time" / "total_bet" / "rebate_amount"
+  string field = 1;
+  // 排序方向：ASC / DESC（不区分大小写，默认 DESC）
+  string order = 2;
+}
+
+/**
+ * 通用分页请求参数
+ * 示例：
+ *   message DepositRecordQueryRequest {
+ *     PageRequest page   = 1;
+ *     string      status = 2;  // 业务字段从 2 开始（page 占 1）
+ *   }
+ */
+message PageRequest {
+  // 页码（从 1 开始，默认 1）
+  int32 page_num  = 1;
+  // 每页大小（默认 10）
+  int32 page_size = 2;
+  // 排序参数（可选；不传则由各接口自行决定默认排序规则）
+  optional Sort sort = 3;
+}
+
+/**
+ * 通用分页响应元信息
+ * 各模块分页 Response 内嵌此 message，list 字段紧跟其后。
+ *
+ * 示例：
+ *   message DepositPageResponse {
+ *     PageMeta             meta = 1;
+ *     repeated DepositRecord list = 2;
+ *   }
+ */
+message PageMeta {
+  // 总条数
+  int64 total    = 1;
+  // 总页数
+  int32 pages    = 2;
+  // 当前页码
+  int32 page_num  = 3;
+  // 每页大小
+  int32 page_size = 4;
+}

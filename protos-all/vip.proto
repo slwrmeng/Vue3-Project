@@ -1,0 +1,476 @@
+syntax = "proto3";
+
+package slot.vip;
+
+option java_package = "com.block.slot.proto.vip";
+option java_multiple_files = true;
+
+import "page.proto";
+
+// ============================================================
+// VIP 模块（VIP 等级 / 反水 / 彩金 / 邀请反水）
+// ------------------------------------------------------------
+// Envelope.module = VipRequest，所有接口均「需要登录」。
+// ============================================================
+
+// ------------------------------------------------------------
+// VIP_INFO —— 获取当前用户的 VIP 信息（无入参）
+//   ACTION:  "VIP_INFO"
+//   Request: VipRequest.vip_info  = VipInfoRequest
+//   Response:VipResponse.vip_info = VipInfoResponse
+// ------------------------------------------------------------
+message VipInfoRequest {}
+
+// ------------------------------------------------------------
+// VIP_REBATE_RATIO_LIST —— VIP返水比例列表（无入参）
+//   ACTION:  "VIP_REBATE_RATIO_LIST"
+//   Request: VipRequest.vip_rebate_ratio_list  = VipRebateRatioListRequest
+//   Response:VipResponse.vip_rebate_ratio_list = VipRebateRatioListResponse
+// ------------------------------------------------------------
+message VipRebateRatioListRequest {}
+
+// 返水比例单条
+message VipRebateRatioItem {
+  // 等级数值
+  int32  vip_level     = 1;
+  // 返水比例 (%)
+  string rebate_ratio  = 2;
+  // VIP晋级奖励
+  string upgrade_bonus = 3;
+}
+
+message VipRebateRatioListResponse {
+  repeated VipRebateRatioItem list = 1;
+}
+
+// ------------------------------------------------------------
+// VIP_LEVEL_LIST —— 查询全部 VIP 等级配置（无入参）
+//   ACTION:  "VIP_LEVEL_LIST"
+//   Request: VipRequest.vip_level_list  = VipLevelListRequest
+//   Response:VipResponse.vip_level_list = VipLevelListResponse
+// ------------------------------------------------------------
+message VipLevelListRequest {}
+
+// ------------------------------------------------------------
+// VIP_REBATE_INFO —— 查询反水概览（未领取总额 + 最近 5 条记录）
+//   ACTION:  "VIP_REBATE_INFO"
+//   Request: VipRequest.vip_rebate_info  = VipRebateInfoRequest
+//   Response:VipResponse.vip_rebate_info = VipRebateInfoResponse
+// ------------------------------------------------------------
+message VipRebateInfoRequest {}
+
+message VipRebateInfoResponse {
+  // 未领取反水总额
+  string total_pending = 1;
+  // 最近 5 条反水记录（不限状态，按创建时间降序）
+  repeated RebateRecord recent_list = 2;
+}
+
+// ------------------------------------------------------------
+// VIP_REBATE_LIST —— 分页查询本人反水记录列表
+//   ACTION:  "VIP_REBATE_LIST"
+//   Request: VipRequest.vip_rebate_list  = RebateRecordQueryRequest
+//   Response:VipResponse.vip_rebate_list = RebateRecordPageResponse
+// ------------------------------------------------------------
+message RebateRecordQueryRequest {
+  // 状态筛选: 0-未领取 1-已领取 2-已过期；不传则查全部
+  optional int32 status = 1;
+  // 分页参数
+  slot.page.PageRequest page = 2;
+}
+
+message RebateRecordPageResponse {
+  // 分页元信息
+  slot.page.PageMeta meta = 1;
+  // 当前页反水记录列表
+  repeated RebateRecord list = 2;
+}
+
+// ------------------------------------------------------------
+// VIP_REBATE_CLAIM —— 领取单条反水（保留向后兼容）
+//   ACTION:  "VIP_REBATE_CLAIM"
+//   Request: VipRequest.vip_rebate_claim = ClaimRebateRequest
+//   Response:无业务体（仅 Response.code）
+// ------------------------------------------------------------
+message ClaimRebateRequest {
+  // 反水记录 ID（来自 RebateRecord.id）
+  int64 record_id = 1;
+}
+
+// ------------------------------------------------------------
+// VIP_REBATE_CLAIM_ALL —— 一键领取所有未领取反水
+//   ACTION:  "VIP_REBATE_CLAIM_ALL"
+//   Request: VipRequest.vip_rebate_claim_all = ClaimAllRebateRequest
+//   Response:VipResponse.vip_rebate_claim_all = ClaimAllRebateResponse
+// ------------------------------------------------------------
+message ClaimAllRebateRequest {}
+
+message ClaimAllRebateResponse {
+  // 本次成功领取的记录条数
+  int32 claimed_count = 1;
+  // 本次领取的反水总金额
+  string claimed_amount = 2;
+}
+
+// ------------------------------------------------------------
+// VIP_CLAIM_BONUS —— 领取 VIP 升级彩金
+//   ACTION:  "VIP_CLAIM_BONUS"
+//   Request: VipRequest.vip_claim_bonus = ClaimBonusRequest
+//   Response:无业务体
+// ------------------------------------------------------------
+message ClaimBonusRequest {
+  // 要领取的 VIP 等级（仅可领取已达成等级的彩金）
+  int32 vip_level = 1;
+}
+
+// 单个等级的彩金领取状态
+message VipLevelBonusStatus {
+  // 等级数值
+  int32 vip_level = 1;
+  // 升级彩金是否已领取
+  bool bonus_claimed = 2;
+}
+
+// 单个等级的专属豪礼领取状态
+message VipLevelExclusiveBonusStatus {
+  // 等级数值
+  int32 vip_level = 1;
+  // 专属豪礼是否已领取
+  bool exclusive_bonus_claimed = 2;
+}
+
+// VIP_INFO 响应
+message VipInfoResponse {
+  // 会员编号
+  string member_no = 1;
+  // 当前等级
+  int32 current_level = 2;
+  // 当前等级名
+  string current_level_name = 3;
+  // 当前 VIP 流水
+  int32 vip_turnover = 4;
+  // 升至下一级所需流水阈值
+  int32 next_level_turnover = 5;
+  // 当前等级的升级彩金是否已领取
+  bool bonus_claimed = 6;
+  // 升级到当前等级的彩金
+  string upgrade_bonus = 7;
+  // 当前等级保级所需流水
+  string retention_turnover = 8;
+  // 近90天有效流水
+  string effective_turnover = 9;
+  // 所有等级的彩金领取状态列表（按等级升序）
+  repeated VipLevelBonusStatus level_bonus_list = 10;
+  // 当前VIP等级是否可参与晋级优惠（配置存在且未超次数限制）
+  bool promotion_available = 11;
+  // 当前是否可领取生日彩金（今天是生日 & 注册>90天 & 本年未领取 & 彩金>0）
+  bool birthday_bonus_available = 12;
+  // 当前等级生日彩金金额（0 表示无配置）
+  string birthday_bonus = 13;
+  // 当前是否可领取每周红包
+  bool   weekly_bonus_available = 14;
+  string weekly_bonus = 15;
+  // 所有等级的专属豪礼领取状态（按等级升序）
+  repeated VipLevelExclusiveBonusStatus level_exclusive_bonus_list = 16;
+  // 当前等级专属豪礼金额（0 表示无配置）
+  string exclusive_bonus = 17;
+  // 所有等级的晋级优惠参与情况（按等级升序，每等级取最新一条参与记录）
+  repeated VipLevelPromotionStatus level_promotion_list = 18;
+}
+
+// 单个等级的晋级优惠参与情况
+message VipLevelPromotionStatus {
+  // 等级数值
+  int32 vip_level = 1;
+  // 该等级是否已参与过晋级优惠
+  bool participated = 2;
+  // 申请金额（参与金额）
+  string participate_amount = 3;
+  // 彩金金额
+  string bonus_amount = 4;
+  // 流水要求（参与时快照）
+  string turnover_requirement = 5;
+}
+
+// ------------------------------------------------------------
+// 当前等级晋级优惠信息（嵌入 VipInfoResponse.promotion_info，field=20）
+// 最高奖金 = max_participate_amount × bonus_ratio / 100（由服务端计算后下发）
+// ------------------------------------------------------------
+message VipPromotionInfo {
+  // 最低参与额度
+  string min_participate_amount = 1;
+  // 最高参与额度
+  string max_participate_amount = 2;
+  // 红利比例 (%)，如 "30.00" 表示 30%
+  string bonus_ratio            = 3;
+  // 限时最高奖金（服务端计算：max_participate_amount × bonus_ratio / 100）
+  string max_bonus              = 4;
+  // 流水倍率
+  string turnover_multiplier    = 5;
+  // 次数限制数值（如 1）
+  int32  times_limit            = 6;
+  // 次数限制类型：DAY / WEEK / MONTH / TOTAL
+  string times_limit_type       = 7;
+}
+
+// VIP 等级配置 - 单条
+message VipLevelConfigItem {
+  // 等级数值
+  int32 level = 1;
+  // 等级名称
+  string level_name = 2;
+  // 升至该等级所需流水阈值
+  int32 turnover_threshold = 3;
+  // 该等级保级所需流水
+  int32 retention_turnover = 4;
+  // 自身反水比例 (%)
+  string own_rebate_ratio = 5;
+  // 邀请人反水比例 (%)
+  string inviter_rebate_ratio = 6;
+  // 升级到该等级的彩金
+  string upgrade_bonus = 7;
+  // 日提现次数
+  int32 daily_withdraw_count = 8;
+  // 生日礼金
+  string birthday_bonus = 9;
+  // 专属豪礼金额
+  string exclusive_bonus = 10;
+  // 免费锁定机台时间（分钟）
+  int32 free_lock_machine_minutes = 11;
+  // 该等级晋级优惠信息（无配置时字段为空）
+  VipPromotionInfo promotion_info = 12;
+  // 日提现额度（0 表示不限）
+  string daily_withdraw_limit = 13;
+  // 每周红包金额
+  string weekly_bonus = 14;
+  // 每周红包所需有效流水
+  string weekly_turnover_required = 15;
+}
+
+// VIP_LEVEL_LIST 响应
+message VipLevelListResponse {
+  // 全部等级配置（按等级升序）
+  repeated VipLevelConfigItem list = 1;
+}
+
+// 反水记录
+message RebateRecord {
+  // 主键 ID（用于 VIP_REBATE_CLAIM）
+  int64 id = 1;
+  // 关联交易流水号
+  string trans_sn = 2;
+  // 计算时所处的 VIP 等级
+  int32 vip_level = 3;
+  // 该批次累计投注
+  string total_bet = 4;
+  // 反水比例 (%)
+  string rebate_ratio = 5;
+  // 反水金额
+  string rebate_amount = 6;
+  // 状态: 0-未领取 1-已领取 2-已过期
+  int32 status = 7;
+  // 过期时间戳（毫秒）
+  int64 expire_time = 8;
+  // 领取时间戳（毫秒，未领取为 0）
+  int64 claim_time = 9;
+  // 创建时间戳（毫秒）
+  int64 create_time = 10;
+}
+
+message RebateRecordListResponse {
+  // 反水记录列表（非分页，保留供内部使用）
+  repeated RebateRecord list = 1;
+}
+
+
+// ------------------------------------------------------------
+// VIP_PROMOTION_JOIN —— 参与当前 VIP 等级的晋级优惠
+//   ACTION:  "VIP_PROMOTION_JOIN"
+//   Request: VipRequest.vip_promotion_join  = VipPromotionJoinRequest
+//   Response:VipResponse.vip_promotion_join = VipPromotionJoinResponse
+// ------------------------------------------------------------
+message VipPromotionJoinRequest {
+  // 用户实际参与金额（系统自动匹配当前 VIP 等级的优惠配置，无需传 configId）
+  string participate_amount = 1;
+}
+
+message VipPromotionJoinResponse {
+  // 订单流水号
+  string trans_sn     = 1;
+  // 预计红利金额（= participateAmount × bonusRatio / 100）
+  string bonus_amount = 2;
+}
+
+// ------------------------------------------------------------
+// VIP_BIRTHDAY_BONUS_INFO —— 获取生日彩金信息（无入参）
+//   ACTION:  "VIP_BIRTHDAY_BONUS_INFO"
+//   Request: VipRequest.vip_birthday_bonus_info  = VipBirthdayBonusInfoRequest
+//   Response:VipResponse.vip_birthday_bonus_info = VipBirthdayBonusInfoResponse
+// ------------------------------------------------------------
+message VipBirthdayBonusInfoRequest {}
+
+message VipBirthdayBonusInfoResponse {
+  // 昵称
+  string nickname              = 1;
+  // 当前 VIP 等级
+  int32  vip_level             = 2;
+  // 是否已设置生日
+  bool   birthday_set          = 3;
+  // 生日 (yyyy-MM-dd，未设置则为空串)
+  string birthday              = 4;
+  // 注册日期 (yyyy-MM-dd)
+  string register_date         = 5;
+  // 当前是否可领取
+  bool   can_claim             = 6;
+  // 当前 VIP 等级的生日彩金金额（"0" 表示无配置）
+  string bonus_amount          = 7;
+  // 下次可领取日期 (yyyy-MM-dd)：未设置生日则为空串；当年未领取则为本年生日；当年已领取则为明年生日
+  string next_claim_date       = 8;
+  // 当年是否已领取
+  bool   claimed_this_year     = 9;
+  // 注册天数是否已满足（>= 90 天）
+  bool   register_days_met     = 10;
+  // 已注册天数
+  int32  register_days         = 11;
+}
+
+// VIP_CLAIM_EXCLUSIVE_BONUS —— 领取 VIP 专属豪礼（每个等级仅一次）
+//   ACTION:  "VIP_CLAIM_EXCLUSIVE_BONUS"
+//   Request: VipRequest.vip_claim_exclusive_bonus = ClaimBonusRequest
+//   Response:无业务体
+// ------------------------------------------------------------
+
+// ------------------------------------------------------------
+// VIP_CLAIM_BIRTHDAY_BONUS —— 领取生日彩金（无入参）
+//   ACTION:  "VIP_CLAIM_BIRTHDAY_BONUS"
+//   Request: VipRequest.vip_claim_birthday_bonus = VipClaimBirthdayBonusRequest
+//   Response:无业务体（仅 Response.code）
+// ------------------------------------------------------------
+message VipClaimBirthdayBonusRequest {}
+
+// ------------------------------------------------------------
+// VIP_WEEKLY_BONUS_INFO —— 获取每周红包信息（无入参）
+//   ACTION:  "VIP_WEEKLY_BONUS_INFO"
+// ------------------------------------------------------------
+message VipWeeklyBonusInfoRequest {}
+
+message VipWeeklyBonusInfoResponse {
+  // 周五快照 VIP 等级（决定红包档位）
+  int32  vip_level              = 1;
+  // 当前 VIP 等级
+  int32  current_vip_level      = 2;
+  // 本周期流水截止周五 (yyyy-MM-dd)
+  string week_friday            = 3;
+  // 流水统计起始日 (上周六, yyyy-MM-dd)
+  string turnover_start_date    = 4;
+  // 流水统计截止日 (本周五, yyyy-MM-dd)
+  string turnover_end_date      = 5;
+  // 周期内有效流水
+  string current_turnover       = 6;
+  // 所需有效流水门槛
+  string required_turnover      = 7;
+  // 可领取红包金额
+  string reward_amount          = 8;
+  // 是否在领取窗口内（周六~周三）
+  bool   in_claim_window        = 9;
+  // 当前是否可领取
+  bool   can_claim              = 10;
+  // 本周是否已领取
+  bool   claimed_this_week      = 11;
+  // 领取窗口开始时间戳（毫秒）
+  int64  claim_window_start     = 12;
+  // 领取窗口结束时间戳（毫秒）
+  int64  claim_window_end       = 13;
+  // 本周红包周期 M.d-M.d（上周六~本周五，如 6.1-6.7）
+  string this_week_open_desc    = 14;
+  // 下周红包周期 M.d-M.d（下周六~下周五，如 6.8-6.14）
+  string next_week_open_desc    = 15;
+}
+
+// ------------------------------------------------------------
+// VIP_CLAIM_WEEKLY_BONUS —— 领取每周红包（无入参）
+//   ACTION:  "VIP_CLAIM_WEEKLY_BONUS"
+// ------------------------------------------------------------
+message VipClaimWeeklyBonusRequest {}
+
+// ------------------------------------------------------------
+// VIP_WITHDRAW_CONFIG_LIST —— VIP提款配置列表（无入参）
+//   ACTION:  "VIP_WITHDRAW_CONFIG_LIST"
+//   Request: VipRequest.vip_withdraw_config_list  = VipWithdrawConfigListRequest
+//   Response:VipResponse.vip_withdraw_config_list = VipWithdrawConfigListResponse
+// ------------------------------------------------------------
+message VipWithdrawConfigListRequest {}
+
+// 提款配置单条
+message VipWithdrawConfigItem {
+  // 等级数值
+  int32  vip_level             = 1;
+  // 等级名称
+  string level_name            = 2;
+  // 日提现次数（0=不限）
+  int32  daily_withdraw_count  = 3;
+  // 日提现额度（"0" 表示不限）
+  string daily_withdraw_limit  = 4;
+}
+
+message VipWithdrawConfigListResponse {
+  repeated VipWithdrawConfigItem list = 1;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// VIP 模块请求体（Envelope.module = vip）
+//
+// ACTION ↔ oneof 字段：
+//   "VIP_INFO"                   -> vip_info
+//   "VIP_CLAIM_BONUS"            -> vip_claim_bonus
+//   "VIP_REBATE_LIST"            -> vip_rebate_list
+//   "VIP_REBATE_CLAIM"           -> vip_rebate_claim
+//   "VIP_LEVEL_LIST"             -> vip_level_list
+//   "VIP_REBATE_INFO"            -> vip_rebate_info
+//   "VIP_REBATE_CLAIM_ALL"       -> vip_rebate_claim_all
+//   "VIP_REBATE_RATIO_LIST"      -> vip_rebate_ratio_list
+//   "VIP_PROMOTION_JOIN"         -> vip_promotion_join
+//   "VIP_CLAIM_BIRTHDAY_BONUS"   -> vip_claim_birthday_bonus
+//   "VIP_WITHDRAW_CONFIG_LIST"   -> vip_withdraw_config_list
+//   "VIP_BIRTHDAY_BONUS_INFO"    -> vip_birthday_bonus_info
+//   "VIP_WEEKLY_BONUS_INFO" -> vip_weekly_bonus_info
+//   "VIP_CLAIM_WEEKLY_BONUS" -> vip_claim_weekly_bonus
+//   "VIP_CLAIM_EXCLUSIVE_BONUS" -> vip_claim_exclusive_bonus
+message VipRequest {
+  oneof body {
+    VipInfoRequest                 vip_info                    = 1;
+    ClaimBonusRequest              vip_claim_bonus             = 2;
+    RebateRecordQueryRequest       vip_rebate_list             = 3;
+    ClaimRebateRequest             vip_rebate_claim            = 4;
+    VipLevelListRequest            vip_level_list              = 5;
+    VipRebateInfoRequest           vip_rebate_info             = 6;
+    ClaimAllRebateRequest          vip_rebate_claim_all        = 7;
+    VipRebateRatioListRequest      vip_rebate_ratio_list       = 8;
+    VipPromotionJoinRequest        vip_promotion_join          = 9;
+    VipClaimBirthdayBonusRequest   vip_claim_birthday_bonus    = 10;
+    VipWithdrawConfigListRequest   vip_withdraw_config_list    = 11;
+    VipBirthdayBonusInfoRequest    vip_birthday_bonus_info     = 12;
+    VipWeeklyBonusInfoRequest      vip_weekly_bonus_info       = 13;
+    VipClaimWeeklyBonusRequest     vip_claim_weekly_bonus      = 14;
+    ClaimBonusRequest              vip_claim_exclusive_bonus = 15;
+  }
+}
+
+// VIP 模块响应体（Response.module = vip）
+message VipResponse {
+  oneof body {
+    VipInfoResponse                vip_info                 = 1;
+    RebateRecordPageResponse       vip_rebate_list          = 2;
+    VipLevelListResponse           vip_level_list           = 3;
+    VipRebateInfoResponse          vip_rebate_info          = 4;
+    ClaimAllRebateResponse         vip_rebate_claim_all     = 5;
+    VipRebateRatioListResponse     vip_rebate_ratio_list    = 6;
+    VipPromotionJoinResponse       vip_promotion_join       = 7;
+    VipWithdrawConfigListResponse  vip_withdraw_config_list = 8;
+    VipBirthdayBonusInfoResponse   vip_birthday_bonus_info  = 9;
+    VipWeeklyBonusInfoResponse       vip_weekly_bonus_info    = 10;
+  }
+}

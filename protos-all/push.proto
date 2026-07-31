@@ -1,0 +1,207 @@
+syntax = "proto3";
+
+package slot.push;
+
+option java_package = "com.block.slot.proto.push";
+option java_multiple_files = true;
+
+import "goldencentury.proto";
+
+// ============================================================
+// 服务端主动推送模块（Push）
+// ------------------------------------------------------------
+// 这里的消息是「服务端 → 客户端」单向推送，由 PushMessage（见 envelope.proto）携带。
+// 每条 PushMessage 中：
+//   - PushMessage.event   = WsEventEnum.code（如 MACHINE_UPDATE / WATCH_UPDATE / JACKPOT）
+//   - PushMessage.body    = 对应下面的某个 message
+//   - PushMessage.topic   = 推送 topic（如 "machine:M001" / "user:M00001"）
+//
+// 客户端需要先通过 PubSub.SUBSCRIBE 订阅相应 topic 才会收到。
+// ============================================================
+
+// ------------------------------------------------------------
+// MachineInfo —— 单台机器快照（内嵌于 MachineUpdate）
+// ------------------------------------------------------------
+message MachineInfo {
+  // 机台编号
+  string machine_code              = 1;
+  // 使用状态：ONLINE / OFFLINE（对应 MachineLoginStatusEnum.code）
+  string usage_status              = 2;
+  // 机台启用状态：ENABLED / DISABLED（对应 BaseStatusEnum.code）
+  string status                    = 3;
+  // 当前使用者（脱敏用户名，无人则为空）
+  string current_user              = 4;
+  // 当前使用者头像 URL（无人则为空）
+  string current_user_avatar_url   = 5;
+}
+
+// ------------------------------------------------------------
+// MACHINE_UPDATE —— 机台状态更新
+//   EVENT:  "MACHINE_UPDATE"
+//   Body:   PushMessage.machine_update = MachineUpdate
+//   Topic:  "room:{room_code}"
+// ------------------------------------------------------------
+message MachineUpdate {
+  // ---- 房间摘要 ----
+  // 房间编号
+  string room_code             = 1;
+  // 房间名称
+  string room_name             = 2;
+  // 房间机台总数
+  int32  total_machine_count   = 3;
+  // 房间已占用机台数
+  int32  used_machine_count    = 4;
+
+  // ---- 发生变动的机台详情 ----
+  MachineInfo changed_machine  = 5;
+}
+
+// ------------------------------------------------------------
+// WATCH_LOGIN —— 观战推送：玩家上机
+//   触发时机：机台使用者执行 MACHINE_LOGIN / QUICK_SEAT
+//   EVENT:  "WATCH_LOGIN"
+//   Body:   PushMessage.watch_login = WatchLogin
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchLogin {
+  // 上机后的完整机台信息
+  slot.goldencentury.MachineInfoResponse machine_info = 1;
+}
+
+// ------------------------------------------------------------
+// WATCH_LOGOUT —— 观战推送：玩家下机
+//   触发时机：机台使用者执行 MACHINE_LOGOUT
+//   EVENT:  "WATCH_LOGOUT"
+//   Body:   PushMessage.watch_logout = WatchLogout
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchLogout {
+  // 下机后的完整机台信息（结构与 MACHINE_LOGOUT 响应一致）
+  slot.goldencentury.MachineInfoResponse machine_info = 1;
+}
+
+// ------------------------------------------------------------
+// WATCH_SET_CHANGE —— 观战推送：机台设置变更
+//   触发时机：机台使用者执行 SET_BET / SET_LINES / SET_MULTIPLIER
+//   EVENT:  "WATCH_SET_CHANGE"
+//   Body:   PushMessage.watch_set_change = WatchSetChange
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchSetChange {
+  // 变更后的投注设置信息（对应 SET_BET / SET_LINES / SET_MULTIPLIER 响应）
+  slot.goldencentury.MachineSetInfoResponse machine_set_info = 1;
+}
+
+// ------------------------------------------------------------
+// WATCH_SPIN —— 观战推送：旋转结果
+//   触发时机：机台使用者执行 SPIN
+//   EVENT:  "WATCH_SPIN"
+//   Body:   PushMessage.watch_spin = WatchSpin
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchSpin {
+  // 旋转结果（结构与 SPIN 响应一致）
+  slot.goldencentury.SpinResponse spin = 1;
+}
+
+// ------------------------------------------------------------
+// WATCH_CHOOSE_DRAGON —— 观战推送：选龙结果
+//   触发时机：机台使用者执行 CHOOSE_DRAGON
+//   EVENT:  "WATCH_CHOOSE_DRAGON"
+//   Body:   PushMessage.watch_choose_dragon = WatchChooseDragon
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchChooseDragon {
+  // 选龙结果（结构与 CHOOSE_DRAGON 响应一致）
+  slot.goldencentury.SpinResponse spin = 1;
+}
+
+// ------------------------------------------------------------
+// BROADCAST —— 中奖广播事件（Jackpot / Bonus / 普通中奖）
+//   EVENT:  "BROADCAST"
+//   Body:   PushMessage.broadcast = Broadcast
+//   Topic:  broadcast
+//
+// 字段结构与 JackpotWinRecordVO（HTTP/WS 主动查询接口返回的滚动中奖项）保持一致，
+// 前端可复用同一个渲染组件。
+// ------------------------------------------------------------
+message Broadcast {
+  // 昵称
+  string nickname = 1;
+  // 游戏类型: GOLDEN_CENTURY ...
+  string game_type = 2;
+  // 大奖类型: GRAND / MAJOR
+  string jackpot_type = 3;
+  // 房间编号
+  string room_code = 4;
+  // 机台编号
+  string machine_code = 5;
+  // 中奖金额（字符串以避免精度丢失）
+  string win_amount = 6;
+  // 命中时间戳（毫秒）
+  int64  win_time = 7;
+}
+
+// ------------------------------------------------------------
+// MAJOR_JACKPOT_UPDATE —— 房间Major Jackpot值更新
+//   EVENT:  "MAJOR_JACKPOT_UPDATE"
+//   Body:   PushMessage.major_jackpot_update = MajorJackpotUpdate
+//   Topic:  "game:{game_type}"
+// ------------------------------------------------------------
+message MajorJackpotUpdate {
+  // 游戏类型（对应 GameType.code，如 GOLDEN_CENTURY）
+  string game_type = 1;
+  // 房间类型（对应 GameRoomType.code，如 NORMAL / VIP / HIGH_ROLLER）
+  string room_type = 2;
+  // Major Jackpot 当前池金额（字符串以避免精度丢失）
+  string pool_balance = 3;
+}
+
+// ------------------------------------------------------------
+// WATCH_DRAGON_CLOSE —— 观战推送：玩家关闭选龙弹窗
+//   触发时机：机台使用者执行 CLOSE_CHOOSE_DRAGON
+//   EVENT:  "WATCH_DRAGON_CLOSE"
+//   Body:   PushMessage.watch_dragon_close = WatchDragonClose
+//   Topic:  "machine:watch:{machine_code}"
+// ------------------------------------------------------------
+message WatchDragonClose {
+  // 机台编号
+  string machine_code = 1;
+}
+
+// ------------------------------------------------------------
+// AUTO_LOGOUT_WARNING —— 用户推送：即将自动下机
+//   EVENT:  "AUTO_LOGOUT_WARNING"
+//   Topic:  "user:{member_no}"
+// ------------------------------------------------------------
+message AutoLogoutWarning {
+  string machine_code = 1;
+  string machine_name = 2;
+  string room_code = 3;
+  int32 remaining_seconds = 4;
+}
+
+// ------------------------------------------------------------
+// AUTO_LOGOUT_COMPLETED —— 用户推送：已自动下机
+//   EVENT:  "AUTO_LOGOUT_COMPLETED"
+//   Topic:  "user:{member_no}"
+// ------------------------------------------------------------
+message AutoLogoutCompleted {
+  string machine_code = 1;
+  string machine_name = 2;
+  string room_code = 3;
+}
+
+
+//   EVENT:  "GRAND_JACKPOT_UPDATE"
+//   Body:   PushMessage.grand_jackpot_update = GrandJackpotUpdate
+//   Topic:  "game:{game_type}"
+// ------------------------------------------------------------
+message GrandJackpotUpdate {
+  // 游戏类型
+  string game_type = 1;
+  // Grand Jackpot 当前池金额（字符串以避免精度丢失）
+  string pool_balance = 2;
+}
+
+

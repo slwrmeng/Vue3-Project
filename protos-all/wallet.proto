@@ -1,0 +1,294 @@
+syntax = "proto3";
+
+package slot.wallet;
+
+option java_package = "com.block.slot.proto.wallet";
+option java_multiple_files = true;
+
+import "page.proto";
+
+// ============================================================
+// 钱包模块（Wallet）
+// ------------------------------------------------------------
+// Envelope.module = WalletRequest，所有接口均「需要登录」。
+// ============================================================
+
+// ------------------------------------------------------------
+// GET_WALLET_BALANCE —— 获取钱包余额（无入参）
+//   ACTION:  "GET_WALLET_BALANCE"
+//   Request: WalletRequest.get_wallet_balance  = GetWalletBalanceRequest
+//   Response:WalletResponse.wallet_balance     = WalletBalanceResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message GetWalletBalanceRequest {}
+
+// 单个币种余额
+message CurrencyBalance {
+  // 币种（USD / DIAMOND）
+  string currency = 1;
+  // 总余额（可用 + 冻结）
+  string total_balance = 2;
+  // 可用余额
+  string available_balance = 3;
+}
+
+// 钱包余额响应（包含 USD 和 DIAMOND 两种币种）
+message WalletBalanceResponse {
+  // USD 余额
+  CurrencyBalance usd = 1;
+  // DIAMOND 余额
+  CurrencyBalance diamond = 2;
+}
+
+// ------------------------------------------------------------
+// DEPOSIT_RECORDS —— 分页查询存款记录
+//   ACTION:  "DEPOSIT_RECORDS"
+//   Request: WalletRequest.deposit_records  = DepositRecordQueryRequest
+//   Response:WalletResponse.deposit_records = DepositPageResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message DepositRecordQueryRequest {
+  // 分页参数（page_num / page_size）
+  slot.page.PageRequest page = 1;
+}
+
+// 单条存款记录
+message DepositRecord {
+  // 订单编号
+  string trans_sn = 1;
+  // 交易类型
+  string transaction_type = 2;
+  // 交易金额
+  string amount = 3;
+  // 交易货币
+  string currency = 4;
+  // 状态
+  string status = 5;
+  // 交易时间（格式：yyyy-MM-dd HH:mm:ss）
+  string create_time = 6;
+}
+
+// 存款记录分页响应
+message DepositPageResponse {
+  // 分页元信息（total / pages / page_num / page_size）
+  slot.page.PageMeta       meta = 1;
+  // 当前页列表
+  repeated DepositRecord   list = 2;
+}
+
+// ------------------------------------------------------------
+// WITHDRAW_RECORDS —— 分页查询取现记录
+//   ACTION:  "WITHDRAW_RECORDS"
+//   Request: WalletRequest.withdraw_records  = WithdrawRecordQueryRequest
+//   Response:WalletResponse.withdraw_records = WithdrawPageResponse
+//   鉴权:    需登录
+// ------------------------------------------------------------
+message WithdrawRecordQueryRequest {
+  // 分页参数（page_num / page_size）
+  slot.page.PageRequest page   = 1;
+  // 状态过滤（可空：PENDING / REVIEWING / APPROVED / REJECTED / COMPLETED / CANCELED）
+  string                status = 2;
+}
+
+// 单条取现记录
+message WithdrawRecord {
+  // 取现流水号
+  string withdraw_sn    = 1;
+  // 取现金额
+  string amount         = 2;
+  // 手续费
+  string fee            = 3;
+  // 实际到账金额
+  string actual_amount  = 4;
+  // 交易货币
+  string currency       = 5;
+  // 链类型（ERC20 / TRC20）
+  string chain_type     = 6;
+  // 到账地址
+  string to_address     = 7;
+  // 状态
+  string status         = 8;
+  // 状态描述
+  string status_desc    = 9;
+  // 创建时间（格式：yyyy-MM-dd HH:mm:ss）
+  string create_time    = 10;
+}
+
+// 取现记录分页响应
+message WithdrawPageResponse {
+  // 分页元信息（total / pages / page_num / page_size）
+  slot.page.PageMeta      meta = 1;
+  // 当前页列表
+  repeated WithdrawRecord list = 2;
+}
+
+// ------------------------------------------------------------
+// DIAMOND_EXCHANGE —— 钻石兑换 USD
+//   ACTION:  "DIAMOND_EXCHANGE"
+//   Request: WalletRequest.diamond_exchange  = DiamondExchangeRequest
+//   Response:WalletResponse.diamond_exchange = DiamondExchangeResponse
+//   鉴权:    需登录
+//   说明:    按后台配置的汇率（diamond.to.usd.rate）将 DIAMOND 兑换为 USD
+// ------------------------------------------------------------
+message DiamondExchangeRequest {
+  // 要兑换的钻石数量（须为正整数字符串，如 "100"）
+  string diamond_amount = 1;
+}
+
+message DiamondExchangeResponse {
+  // 实际扣除的钻石数量
+  string diamond_amount = 1;
+  // 兑换得到的 USD 金额
+  string usd_amount = 2;
+  // 兑换后的最新钱包余额（包含 USD 和 DIAMOND 两种币种）
+  WalletBalanceResponse wallet_balance = 3;
+}
+
+// ------------------------------------------------------------
+// DIAMOND_EXCHANGE_RATE —— 查询钻石兑换汇率（无入参）
+//   ACTION:  "DIAMOND_EXCHANGE_RATE"
+//   Request: WalletRequest.diamond_exchange_rate  = DiamondExchangeRateRequest
+//   Response:WalletResponse.diamond_exchange_rate = DiamondExchangeRateResponse
+//   鉴权:    需登录
+//   说明:    返回后台配置的 diamond.to.usd.rate（1 DIAMOND = N USD）
+// ------------------------------------------------------------
+message DiamondExchangeRateRequest {}
+
+message DiamondExchangeRateResponse {
+  // 兑换汇率（1 from_currency = N to_currency）
+  string exchange_rate = 1;
+  // 源货币（DIAMOND）
+  string from_currency = 2;
+  // 目标货币（USD）
+  string to_currency = 3;
+}
+
+// ------------------------------------------------------------
+// DIAMOND_EXCHANGE_RECORDS —— 分页查询钻石兑换记录
+//   ACTION:  "DIAMOND_EXCHANGE_RECORDS"
+//   Request: WalletRequest.diamond_exchange_records  = DiamondExchangeRecordQueryRequest
+//   Response:WalletResponse.diamond_exchange_records = DiamondExchangePageResponse
+//   鉴权:    需登录
+//   说明:    每次兑换会生成两条流水：
+//            DIAMOND_EXCHANGE_OUT（扣减钻石）+ DIAMOND_EXCHANGE_IN（增加 USD）
+//            两条均会返回，按创建时间倒序排列。
+//            每条记录额外返回 diamond_amount 字段表示本次兑换消耗的钻石数量。
+// ------------------------------------------------------------
+message DiamondExchangeRecordQueryRequest {
+  // 分页参数（page_num / page_size）
+  slot.page.PageRequest page = 1;
+}
+
+// 单条钻石兑换记录
+message DiamondExchangeRecord {
+  // 兑换流水号
+  string trans_sn       = 1;
+  // 扣除金额
+  string from_amount    = 2;
+  // 扣除货币（如 DIAMOND）
+  string from_currency  = 3;
+  // 兑换所得金额
+  string to_amount      = 4;
+  // 兑换目标货币（如 USD）
+  string to_currency    = 5;
+  // 兑换汇率（1 from_currency = ? to_currency）
+  string exchange_rate  = 6;
+  // 状态（SUCCESS / FAILED）
+  string status         = 7;
+  // 兑换时间（格式：yyyy-MM-dd HH:mm:ss）
+  string create_time    = 8;
+}
+
+// 钻石兑换记录分页响应
+message DiamondExchangePageResponse {
+  // 分页元信息（total / pages / page_num / page_size）
+  slot.page.PageMeta           meta = 1;
+  // 当前页列表
+  repeated DiamondExchangeRecord list = 2;
+}
+
+
+// ------------------------------------------------------------
+// WELFARE_RECORDS —— 分页查询福利记录
+//   ACTION:  "WELFARE_RECORDS"
+//   Request: WalletRequest.welfare_records  = WelfareRecordQueryRequest
+//   Response:WalletResponse.welfare_records = WelfarePageResponse
+//   鉴权:    需登录
+//   说明:    仅返回最近 90 天内的福利流水（transaction_group = WELFARE）。
+//            展示合并为「平台福利 / VIP反水」两类（welfare_type 字段）；
+//            可按 category（PLATFORM_WELFARE / VIP_REBATE）、status 筛选。
+// ------------------------------------------------------------
+message WelfareRecordQueryRequest {
+  // 分页参数（page_num / page_size）
+  slot.page.PageRequest page     = 1;
+  // 福利分类（可空）：PLATFORM_WELFARE / VIP_REBATE
+  string                category = 2;
+  // 状态筛选（可空）：SUCCESS / UNCLAIMED / EXPIRED / PENDING / FAILED / CANCELED
+  string                status   = 3;
+}
+
+// 单条福利记录
+message WelfareRecord {
+  // 交易流水号
+  string trans_sn      = 1;
+  // 福利分类：PLATFORM_WELFARE / VIP_REBATE
+  string welfare_type  = 2;
+  // 原始交易类型描述（TransactionType.desc）
+  string welfare_desc  = 3;
+  // 金额（正数字符串，如 "50.00"）
+  string amount        = 4;
+  // 货币（如 USD）
+  string currency      = 5;
+  // 状态（SUCCESS / PENDING / FAILED）
+  string status        = 6;
+  // 记录时间（格式：yyyy-MM-dd HH:mm:ss）
+  string create_time   = 7;
+}
+
+// 福利记录分页响应
+message WelfarePageResponse {
+  // 分页元信息（total / pages / page_num / page_size）
+  slot.page.PageMeta       meta = 1;
+  // 当前页列表
+  repeated WelfareRecord   list = 2;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 钱包模块请求体（Envelope.module = wallet）
+//
+// ACTION ↔ oneof 字段：
+//   "GET_WALLET_BALANCE"          -> get_wallet_balance
+//   "DEPOSIT_RECORDS"             -> deposit_records
+//   "WITHDRAW_RECORDS"            -> withdraw_records
+//   "DIAMOND_EXCHANGE"            -> diamond_exchange
+//   "DIAMOND_EXCHANGE_RATE"       -> diamond_exchange_rate
+//   "DIAMOND_EXCHANGE_RECORDS"    -> diamond_exchange_records
+//   "WELFARE_RECORDS"             -> welfare_records
+message WalletRequest {
+  oneof body {
+    GetWalletBalanceRequest           get_wallet_balance          = 1; // ACTION: GET_WALLET_BALANCE
+    DepositRecordQueryRequest         deposit_records             = 2; // ACTION: DEPOSIT_RECORDS
+    WithdrawRecordQueryRequest        withdraw_records            = 3; // ACTION: WITHDRAW_RECORDS
+    DiamondExchangeRequest            diamond_exchange            = 4; // ACTION: DIAMOND_EXCHANGE
+    DiamondExchangeRecordQueryRequest diamond_exchange_records    = 5; // ACTION: DIAMOND_EXCHANGE_RECORDS
+    DiamondExchangeRateRequest        diamond_exchange_rate       = 6; // ACTION: DIAMOND_EXCHANGE_RATE
+    WelfareRecordQueryRequest         welfare_records             = 8; // ACTION: WELFARE_RECORDS
+  }
+}
+
+// 钱包模块响应体（Response.module = wallet）
+message WalletResponse {
+  oneof body {
+    WalletBalanceResponse         wallet_balance             = 1; // ACTION: GET_WALLET_BALANCE
+    DepositPageResponse           deposit_records            = 2; // ACTION: DEPOSIT_RECORDS
+    WithdrawPageResponse          withdraw_records           = 3; // ACTION: WITHDRAW_RECORDS
+    DiamondExchangeResponse       diamond_exchange           = 4; // ACTION: DIAMOND_EXCHANGE
+    DiamondExchangePageResponse   diamond_exchange_records   = 5; // ACTION: DIAMOND_EXCHANGE_RECORDS
+    DiamondExchangeRateResponse   diamond_exchange_rate      = 6; // ACTION: DIAMOND_EXCHANGE_RATE
+    WelfarePageResponse            welfare_records           = 8; // ACTION: WELFARE_RECORDS
+  }
+}
+

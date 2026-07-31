@@ -1,0 +1,291 @@
+syntax = "proto3";
+
+package slot.withdraw;
+
+option java_package = "com.block.slot.proto.withdraw";
+option java_multiple_files = true;
+
+// ============================================================
+// 提现模块（Withdraw）
+// ------------------------------------------------------------
+// Envelope.module = WithdrawRequest，所有接口均「需要登录」。
+// ============================================================
+
+// ------------------------------------------------------------
+// WITHDRAW_CHANNEL_LIST —— 可用提现总渠道列表
+//   ACTION:  "WITHDRAW_CHANNEL_LIST"
+//   说明：按 WithdrawChannelGroup 分组返回；组内为 Channel，每个 Channel 下挂已启用 Method（不暴露 Provider）。
+//   group_code：NORMAL_ACCOUNT（普通账户）/ CRYPTO（数字货币）
+// ------------------------------------------------------------
+message WithdrawChannelListRequest {}
+
+message WithdrawMethod {
+  string method_code = 1;
+  string method_name = 2;
+  string network = 3;
+  // 最小提现金额（四位小数字符串，与 channel currency 一致）
+  string min_amount = 4;
+}
+
+message WithdrawChannelItem {
+  string channel_code = 1;
+  string channel_name = 2;
+  string currency = 3;
+  repeated WithdrawMethod methods = 4;
+  // methods 区域展示标签（如加密协议 / 支付渠道）
+  string methods_label = 5;
+}
+
+message WithdrawChannelGroupItem {
+  // WithdrawChannelGroup.code
+  string group_code = 1;
+  // 分组展示名
+  string group_name = 2;
+  repeated WithdrawChannelItem channels = 3;
+}
+
+message WithdrawChannelListResponse {
+  repeated WithdrawChannelGroupItem groups = 1;
+}
+
+// ------------------------------------------------------------
+// PayPal 收款人档案（TbWithdrawPaypalPayee）
+// ------------------------------------------------------------
+message WithdrawPaypalPayee {
+  string id = 1;
+  string label = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string email = 5;
+  string phone = 6;
+  string paypal_email = 7;
+  int64 create_time = 8;
+  int64 update_time = 9;
+}
+
+message WithdrawPaypalPayeeListRequest {}
+
+message WithdrawPaypalPayeeListResponse {
+  repeated WithdrawPaypalPayee list = 1;
+}
+
+message WithdrawPaypalPayeeAddRequest {
+  string label = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+  string phone = 5;
+  string paypal_email = 6;
+  // 资金密码
+  string fund_password = 7;
+}
+
+message WithdrawPaypalPayeeUpdateRequest {
+  string id = 1;
+  string label = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string email = 5;
+  string phone = 6;
+  string paypal_email = 7;
+}
+
+message WithdrawPaypalPayeeDeleteRequest {
+  string id = 1;
+}
+
+// ------------------------------------------------------------
+// Cash App 收款人档案（TbWithdrawCashAppPayee）
+// ------------------------------------------------------------
+message WithdrawCashAppPayee {
+  string id = 1;
+  string label = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string email = 5;
+  string phone = 6;
+  string cashapp_account = 7;
+  int64 create_time = 8;
+  int64 update_time = 9;
+}
+
+message WithdrawCashAppPayeeListRequest {}
+
+message WithdrawCashAppPayeeListResponse {
+  repeated WithdrawCashAppPayee list = 1;
+}
+
+message WithdrawCashAppPayeeAddRequest {
+  string label = 1;
+  string first_name = 2;
+  string last_name = 3;
+  string email = 4;
+  string phone = 5;
+  string cashapp_account = 6;
+  // 资金密码
+  string fund_password = 7;
+}
+
+message WithdrawCashAppPayeeUpdateRequest {
+  string id = 1;
+  string label = 2;
+  string first_name = 3;
+  string last_name = 4;
+  string email = 5;
+  string phone = 6;
+  string cashapp_account = 7;
+}
+
+message WithdrawCashAppPayeeDeleteRequest {
+  string id = 1;
+}
+
+// ------------------------------------------------------------
+// 加密货币提现收款地址（TbCryptoWithdrawPayee，按 method_code 维度最多 3 条）
+// ------------------------------------------------------------
+message WithdrawCryptoPayee {
+  string id = 1;
+  string method_code = 2;
+  string channel_code = 3;
+  string network = 4;
+  string label = 5;
+  string address = 6;
+}
+
+message WithdrawCryptoPayeeListRequest {
+  // 可选：按支付方式过滤，如 USDT_TRON；空则返回全部 crypto 地址
+  string method_code = 1;
+}
+
+message WithdrawCryptoPayeeListResponse {
+  repeated WithdrawCryptoPayee list = 1;
+}
+
+message WithdrawCryptoPayeeAddRequest {
+  string method_code = 1;
+  string label = 2;
+  string address = 3;
+  // 资金密码
+  string fund_password = 4;
+}
+
+message WithdrawCryptoPayeeUpdateRequest {
+  string id = 1;
+  string method_code = 2;
+  string label = 3;
+  string address = 4;
+}
+
+message WithdrawCryptoPayeeDeleteRequest {
+  string id = 1;
+}
+
+// ------------------------------------------------------------
+// WITHDRAW_FEE —— 查询提现手续费
+//   ACTION:  "WITHDRAW_FEE"
+// ------------------------------------------------------------
+message WithdrawFeeRequest {
+  // 优先 method_code；兼容 channel_code
+  string method_code = 1;
+  string amount = 2;
+  string channel_code = 3;
+}
+
+message WithdrawFeeResponse {
+  string method_code = 1;
+  string amount = 2;
+  string fee = 3;
+  string currency = 4;
+  string actual_amount = 5; // 实际到账 = amount - fee
+  string channel_code = 6;
+}
+
+// ------------------------------------------------------------
+// WITHDRAW_APPLY —— 提现申请
+//   ACTION:  "WITHDRAW_APPLY"
+//   前置：需已设置资金密码，请求中传 fund_password 校验
+// ------------------------------------------------------------
+message WithdrawApplyRequest {
+  // 支付方式 code，如 PAYPAL / USDT_TRON
+  string method_code = 1;
+  string amount = 2; // 申请金额（法币 USD 或链上 USDT/USDC，与 method 一致）
+  string payee_id = 3;
+  // 资金密码
+  string fund_password = 4;
+}
+
+message WithdrawApplyResponse {
+  string withdraw_sn = 1;
+  string id = 2;
+  string method_code = 3;
+  string payee_id = 4;
+  string amount = 5;
+  string currency = 6;
+  string status = 7;
+  int64 create_time = 8;
+  string fee = 9;
+  string actual_amount = 10;
+  string channel_code = 11;
+  // 链上提币：钱包冻结 USD（与 amount 1:1）
+  string debit_usd = 12;
+  string exchange_rate = 13;
+}
+
+// ------------------------------------------------------------
+// WITHDRAW_INFO —— 提现页信息（余额 / 锁定 / 可提现次数）
+//   ACTION:  "WITHDRAW_INFO"
+// ------------------------------------------------------------
+message WithdrawInfoRequest {}
+
+message WithdrawInfoResponse {
+  string currency = 1;
+  string available_balance = 2;       // 可用余额
+  string locked_amount = 3;           // 锁定金额（未完成流水）
+  string withdrawable_amount = 4;     // 可提现金额；存在未解锁资产时为 0，否则等于 available
+  int32 remaining_withdraw_count = 5; // 今日剩余可提现次数
+  string required_turnover = 6;       // 解锁所需剩余总流水
+  string total_balance = 7;           // 总余额 = available + frozen
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+message WithdrawRequest {
+  oneof body {
+    WithdrawChannelListRequest channel_list = 1;           // ACTION: WITHDRAW_CHANNEL_LIST
+    WithdrawPaypalPayeeListRequest paypal_payee_list = 2;  // ACTION: WITHDRAW_PAYPAL_PAYEE_LIST
+    WithdrawPaypalPayeeAddRequest paypal_payee_add = 3;    // ACTION: WITHDRAW_PAYPAL_PAYEE_ADD
+    WithdrawPaypalPayeeUpdateRequest paypal_payee_update = 4; // ACTION: WITHDRAW_PAYPAL_PAYEE_UPDATE
+    WithdrawPaypalPayeeDeleteRequest paypal_payee_delete = 5; // ACTION: WITHDRAW_PAYPAL_PAYEE_DELETE
+    WithdrawApplyRequest apply = 6;                          // ACTION: WITHDRAW_APPLY
+    WithdrawFeeRequest fee = 7;                              // ACTION: WITHDRAW_FEE
+    WithdrawInfoRequest info = 8;                            // ACTION: WITHDRAW_INFO
+    WithdrawCashAppPayeeListRequest cash_app_payee_list = 9;   // ACTION: WITHDRAW_CASH_APP_PAYEE_LIST
+    WithdrawCashAppPayeeAddRequest cash_app_payee_add = 10;    // ACTION: WITHDRAW_CASH_APP_PAYEE_ADD
+    WithdrawCashAppPayeeUpdateRequest cash_app_payee_update = 11; // ACTION: WITHDRAW_CASH_APP_PAYEE_UPDATE
+    WithdrawCashAppPayeeDeleteRequest cash_app_payee_delete = 12; // ACTION: WITHDRAW_CASH_APP_PAYEE_DELETE
+    WithdrawCryptoPayeeListRequest crypto_payee_list = 13;        // ACTION: WITHDRAW_CRYPTO_PAYEE_LIST
+    WithdrawCryptoPayeeAddRequest crypto_payee_add = 14;          // ACTION: WITHDRAW_CRYPTO_PAYEE_ADD
+    WithdrawCryptoPayeeUpdateRequest crypto_payee_update = 15;    // ACTION: WITHDRAW_CRYPTO_PAYEE_UPDATE
+    WithdrawCryptoPayeeDeleteRequest crypto_payee_delete = 16;    // ACTION: WITHDRAW_CRYPTO_PAYEE_DELETE
+  }
+}
+
+message WithdrawResponse {
+  oneof body {
+    WithdrawChannelListResponse channel_list = 1;           // ACTION: WITHDRAW_CHANNEL_LIST
+    WithdrawPaypalPayeeListResponse paypal_payee_list = 2;  // ACTION: WITHDRAW_PAYPAL_PAYEE_LIST
+    WithdrawPaypalPayee paypal_payee_add = 3;               // ACTION: WITHDRAW_PAYPAL_PAYEE_ADD
+    WithdrawPaypalPayee paypal_payee_update = 4;              // ACTION: WITHDRAW_PAYPAL_PAYEE_UPDATE
+    WithdrawApplyResponse apply = 6;                          // ACTION: WITHDRAW_APPLY
+    WithdrawFeeResponse fee = 7;                              // ACTION: WITHDRAW_FEE
+    WithdrawInfoResponse info = 8;                              // ACTION: WITHDRAW_INFO
+    WithdrawCashAppPayeeListResponse cash_app_payee_list = 9;   // ACTION: WITHDRAW_CASH_APP_PAYEE_LIST
+    WithdrawCashAppPayee cash_app_payee_add = 10;               // ACTION: WITHDRAW_CASH_APP_PAYEE_ADD
+    WithdrawCashAppPayee cash_app_payee_update = 11;              // ACTION: WITHDRAW_CASH_APP_PAYEE_UPDATE
+    WithdrawCryptoPayeeListResponse crypto_payee_list = 13;       // ACTION: WITHDRAW_CRYPTO_PAYEE_LIST
+    WithdrawCryptoPayee crypto_payee_add = 14;                      // ACTION: WITHDRAW_CRYPTO_PAYEE_ADD
+    WithdrawCryptoPayee crypto_payee_update = 15;                   // ACTION: WITHDRAW_CRYPTO_PAYEE_UPDATE
+  }
+}

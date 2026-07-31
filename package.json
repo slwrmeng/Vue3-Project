@@ -6,9 +6,13 @@
     "scripts": {
         "dev": "vite",
         "build": "vite build",
-        "preview": "vite preview"
+        "preview": "vite preview",
+        "proto:build": "pbjs -t json protos-all/*.proto -o src/proto-bundle.json --keep-case",
+        "predev": "npm run proto:build",
+        "prebuild": "npm run proto:build"
     },
     "dependencies": {
+        "protobufjs": "^7.6.5",
         "vue": "^3.4.21",
         "vue-router": "^4.3.0"
     },
@@ -16,6 +20,7 @@
         "@vitejs/plugin-vue": "^5.0.4",
         "less": "^4.8.1",
         "prettier": "^3.9.6",
+        "protobufjs-cli": "^1.3.3",
         "vite": "^5.2.0"
     }
 }

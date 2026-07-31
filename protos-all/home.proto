@@ -1,0 +1,223 @@
+syntax = "proto3";
+
+package slot.home;
+
+option java_package = "com.block.slot.proto.home";
+option java_multiple_files = true;
+
+// ============================================================
+// 首页模块（Home）
+// ------------------------------------------------------------
+// Envelope.module = HomeRequest，本模块包含游戏列表、Banner、
+// Jackpot 最新记录、游戏流水排行榜等首页展示数据。
+// 大部分接口无需登录（公开数据）。
+// ============================================================
+
+// ------------------------------------------------------------
+// GAME_LIST —— 游戏列表
+//   ACTION:  "GAME_LIST"
+//   Request: 无（仅靠 action 路由）
+//   Response:HomeResponse.game_list = GameListResponse
+// ------------------------------------------------------------
+message GameListItem {
+  // 游戏类型
+  string game_type = 1;
+  // 游戏名称
+  string game_name = 2;
+  // Grand Jackpot 配置/展示值
+  string grand_jackpot = 3;
+  // 标签列表
+  repeated string tags = 4;
+}
+
+message GameListResponse {
+  // 游戏列表
+  repeated GameListItem list = 1;
+}
+
+// ------------------------------------------------------------
+// GET_BANNER_LIST —— 获取 Banner 列表（公开，无需登录）
+//   ACTION:  "GET_BANNER_LIST"
+//   Request: HomeRequest.get_banner_list  = GetBannerListRequest
+//   Response:HomeResponse.banner_list     = BannerListResponse
+// ------------------------------------------------------------
+message GetBannerListRequest {
+  // Banner 类型，如 HOME_PAGE；为空时默认返回 HOME_PAGE
+  string banner_type = 1;
+}
+
+message BannerItem {
+  int64  id          = 1;
+  string banner_type = 2;
+  string title       = 3;
+  string image_url   = 4;
+  string link_url    = 5;
+  int32  sort_order  = 6;
+  // 跳转类型 NONE / H5 / H5_TICKET / APP / EXTERNAL
+  string jump_type   = 7;
+  // 跳转地址（与 link_url 一致，后续可废弃 link_url）
+  string jump_url    = 8;
+}
+
+message BannerListResponse {
+  repeated BannerItem list = 1;
+}
+
+// ------------------------------------------------------------
+// JACKPOT_LATEST —— 最新 Jackpot 中奖记录（无入参）
+//   ACTION:  "JACKPOT_LATEST"
+//   Request: HomeRequest.jackpot_latest  = JackpotLatestRequest
+//   Response:HomeResponse.jackpot_latest = JackpotLatestResponse
+// ------------------------------------------------------------
+message JackpotLatestRequest {}
+
+message JackpotWinRecord {
+  // 中奖玩家昵称
+  string nickname = 1;
+  // Jackpot 类型: GRAND / MAJOR / MINOR / MINI
+  string jackpot_type = 2;
+  // 房间编号
+  string room_code = 3;
+  // 机台编号
+  string machine_code = 4;
+  // 中奖金额
+  string win_amount = 5;
+  // 中奖时间戳（毫秒）
+  int64 win_time = 6;
+}
+
+message JackpotLatestResponse {
+  // 最新中奖记录列表（按时间倒序）
+  repeated JackpotWinRecord list = 1;
+}
+
+// ------------------------------------------------------------
+// GAME_BONUS_RANKING —— 游戏流水排行榜（非免费 spin 累计投注额）
+//   ACTION:  "GAME_BONUS_RANKING"
+//   Request: HomeRequest.game_bonus_ranking  = GameBonusRankingRequest
+//   Response:HomeResponse.game_bonus_ranking = GameBonusRankingResponse
+// ------------------------------------------------------------
+message GameBonusRankingRequest {
+  // 周期: DAY / WEEK / MONTH
+  string period = 1;
+}
+
+message GameBonusRankingItem {
+  // 名次（从 1 开始）
+  int32 rank = 1;
+  // 用户昵称
+  string nickname = 2;
+  // 头像 URL
+  string avatar_url = 3;
+  // 累计流水（非免费 spin 的 totalBet 之和）
+  string total_turnover = 4;
+}
+
+message GameBonusRankingResponse {
+  // 排行榜 Top N
+  repeated GameBonusRankingItem top_list = 1;
+  // 当前用户的名次（未上榜返回 0 / -1）
+  int32 my_rank = 2;
+  // 当前用户的累计流水
+  string my_score = 3;
+}
+
+// ------------------------------------------------------------
+// GET_SUPPORT_PAGE_URL —— 按类型获取支持页面 URL（公开，无需登录）
+//   ACTION:  "GET_SUPPORT_PAGE_URL"
+//   Request: HomeRequest.get_support_page_url = GetSupportPageUrlRequest
+//   Response:HomeResponse.support_page_url    = SupportPageUrlResponse
+// ------------------------------------------------------------
+message GetSupportPageUrlRequest {
+  // 页面类型（SupportPageType 枚举 name），取值：
+  //   VIP_RULES                  — VIP说明
+  //   HELP                       — 帮助中心
+  //   FAQ                        — 意见反馈
+  //   TERMS                      — 用户协议
+  //   PRIVACY                    — 隐私政策
+  //   ABOUT_US                   — 关于我们
+  //   JOIN_US                    — 加入我们
+  //   GAME_RULES_GOLDEN_CENTURY   — 游戏规则-Golden Century
+  string page_type = 1;
+}
+
+message SupportPageUrlResponse {
+  // 与请求一致的页面类型（SupportPageType 枚举 name，如 GAME_RULES_GOLDEN_CENTURY）
+  string page_type = 1;
+  // 后台配置的展示标题
+  string title     = 2;
+  // 页面 URL；未配置或已禁用时为空
+  string url       = 3;
+}
+
+// ------------------------------------------------------------
+// GET_SUPPORT_PAGE_LIST —— 支持页面 URL 列表（公开，无需登录，无入参）
+//   ACTION:  "GET_SUPPORT_PAGE_LIST"
+//   Request: HomeRequest.support_page_list = SupportPageListRequest
+//   Response:HomeResponse.support_page_list = SupportPageListResponse
+// ------------------------------------------------------------
+message SupportPageListRequest {}
+
+message SupportPageListResponse {
+  repeated SupportPageUrlResponse list = 1;
+}
+
+// ------------------------------------------------------------
+// GET_JUMP_URL —— 按类型获取首页跳转 URL（需登录）
+//   ACTION:  "GET_JUMP_URL"
+//   Request: HomeRequest.get_jump_url = GetJumpUrlRequest
+//   Response:HomeResponse.jump_url    = GetJumpUrlResponse
+//   替代/统一：GET_CUSTOMER_SERVICE_URL / GET_REFERRAL_ACTIVITY_LINK / 消息中心
+// ------------------------------------------------------------
+message GetJumpUrlRequest {
+  // JumpUrlType.code：CUSTOMER_SERVICE / REFERRAL_ACTIVITY / MESSAGE_CENTER
+  string type = 1;
+}
+
+message GetJumpUrlResponse {
+  // 与请求一致的类型 code
+  string type = 1;
+  // 跳转 URL（CUSTOMER_SERVICE 已含客服 JWT；其余为基础页 URL）
+  string url = 2;
+  // 是否需要客户端再拼 H5-Ticket（true 时先调 GET_H5_ACCESS）
+  bool need_ticket = 3;
+}
+
+// ============================================================
+// 模块聚合
+// ============================================================
+
+// 首页模块请求体（Envelope.module = home）
+//
+// ACTION ↔ oneof 字段：
+//   "GAME_LIST"          -> （无请求体，仅靠 action 路由）
+//   "GET_BANNER_LIST"    -> get_banner_list
+//   "JACKPOT_LATEST"     -> jackpot_latest
+//   "GAME_BONUS_RANKING" -> game_bonus_ranking
+//   "GET_SUPPORT_PAGE_URL" -> get_support_page_url
+//   "GET_SUPPORT_PAGE_LIST" -> support_page_list
+//   "GET_JUMP_URL"       -> get_jump_url
+message HomeRequest {
+  oneof body {
+    GetBannerListRequest    get_banner_list    = 1; // ACTION: GET_BANNER_LIST
+    JackpotLatestRequest    jackpot_latest     = 2; // ACTION: JACKPOT_LATEST
+    GameBonusRankingRequest game_bonus_ranking = 3; // ACTION: GAME_BONUS_RANKING
+    GetSupportPageUrlRequest get_support_page_url = 4; // ACTION: GET_SUPPORT_PAGE_URL
+    SupportPageListRequest  support_page_list  = 5; // ACTION: GET_SUPPORT_PAGE_LIST
+    GetJumpUrlRequest       get_jump_url       = 6; // ACTION: GET_JUMP_URL
+  }
+}
+
+// 首页模块响应体（Response.module = home）
+message HomeResponse {
+  oneof body {
+    GameListResponse         game_list          = 1; // ACTION: GAME_LIST
+    BannerListResponse       banner_list        = 2; // ACTION: GET_BANNER_LIST
+    JackpotLatestResponse    jackpot_latest     = 3; // ACTION: JACKPOT_LATEST
+    GameBonusRankingResponse game_bonus_ranking = 4; // ACTION: GAME_BONUS_RANKING
+    SupportPageUrlResponse   support_page_url   = 5; // ACTION: GET_SUPPORT_PAGE_URL
+    SupportPageListResponse  support_page_list  = 6; // ACTION: GET_SUPPORT_PAGE_LIST
+    GetJumpUrlResponse       jump_url           = 7; // ACTION: GET_JUMP_URL
+  }
+}
+
